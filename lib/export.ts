@@ -13,25 +13,76 @@ export type ExportResult = {
   filename: string;
 };
 
+/** Cache subfolder that holds only files written for the share sheet. */
+const sharedDir = (): string | null =>
+  FileSystem.cacheDirectory
+    ? `${FileSystem.cacheDirectory}tuckaway-shared/`
+    : null;
+
+/** Copies left in the document directory by earlier builds, under all three app names. */
+const LEGACY_SHARED_FILE =
+  /^(tuckaway|alcove|nook)-(export-.*\.csv|notification-diagnostics\.txt)$/;
+
 /**
- * Serializes `expenses` to a CSV and writes it to the app's cache directory.
- * Returns the file URI + suggested filename for sharing.
+ * Deletes every file written for sharing: the shared folder in the cache, and
+ * old export/diagnostics copies in the document directory (matched by name;
+ * nothing else there is touched). Not deleted right after sharing because the
+ * receiving app may still be reading the file. Idempotent; never rejects.
+ */
+export function clearSharedFiles(): Promise<void> {
+  const shared = sharedDir();
+  const docs = FileSystem.documentDirectory;
+  return Promise.all([
+    shared ? FileSystem.deleteAsync(shared, { idempotent: true }) : null,
+    docs
+      ? FileSystem.readDirectoryAsync(docs).then((names) =>
+          Promise.all(
+            names
+              .filter((n) => LEGACY_SHARED_FILE.test(n))
+              .map((n) => FileSystem.deleteAsync(docs + n, { idempotent: true })),
+          ),
+        )
+      : null,
+  ]).then(
+    () => {},
+    () => {},
+  );
+}
+
+/**
+ * Writes `contents` as the only file in the shared folder (earlier shared
+ * copies are cleared first) and returns its URI.
+ */
+export async function writeSharedFile(
+  filename: string,
+  contents: string,
+): Promise<string> {
+  const dir = sharedDir();
+  if (!dir) {
+    throw new Error('No cache directory available on this platform.');
+  }
+  await clearSharedFiles();
+  await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+  const uri = dir + filename;
+  await FileSystem.writeAsStringAsync(uri, contents, {
+    encoding: FileSystem.EncodingType.UTF8,
+  });
+  return uri;
+}
+
+/**
+ * Serializes `expenses` to a CSV in the shared folder. Returns the file URI +
+ * suggested filename for sharing.
  */
 export async function writeExpensesCSV(
   expenses: Expense[],
   categoriesById: Map<string, Category>,
 ): Promise<ExportResult> {
-  const csv = expensesToCSV(expenses, categoriesById);
-  const date = toISODate(new Date());
-  const filename = `tuckaway-export-${date}.csv`;
-  const dir = FileSystem.cacheDirectory;
-  if (!dir) {
-    throw new Error('No cache directory available on this platform.');
-  }
-  const uri = dir + filename;
-  await FileSystem.writeAsStringAsync(uri, csv, {
-    encoding: FileSystem.EncodingType.UTF8,
-  });
+  const filename = `tuckaway-export-${toISODate(new Date())}.csv`;
+  const uri = await writeSharedFile(
+    filename,
+    expensesToCSV(expenses, categoriesById),
+  );
   return { uri, filename };
 }
 
@@ -52,24 +103,15 @@ export async function shareFile(uri: string, filename: string): Promise<void> {
 }
 
 /**
- * Deletes a shared file once the share sheet has returned. Never rejects, so
- * a failed delete can't turn a finished share into an error.
- */
-export function deleteSharedCopy(uri: string): Promise<void> {
-  return FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
-}
-
-/**
- * Convenience wrapper for the Settings screen: write + share in one call. The
- * file holds notes, which can hold notification text, so it is deleted when
- * the share sheet returns: shared, cancelled or failed.
+ * Convenience wrapper for the Settings screen: write + share in one call.
+ * The file stays in the shared folder until the next export or diagnostics
+ * report, or the next app start ({@link clearSharedFiles}).
  */
 export async function exportAndShareExpenses(
   expenses: Expense[],
   categoriesById: Map<string, Category>,
 ): Promise<ExportResult> {
   const result = await writeExpensesCSV(expenses, categoriesById);
-  return shareFile(result.uri, result.filename)
-    .then(() => result)
-    .finally(() => deleteSharedCopy(result.uri));
+  await shareFile(result.uri, result.filename);
+  return result;
 }

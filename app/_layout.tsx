@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/Button';
 import { NookLoadingScreen } from '@/components/ui/NookLoadingScreen';
 import { AuthProvider } from '@/lib/auth-context';
 import { msUntilNextMidnight } from '@/lib/domain/midnight';
+import { clearSharedFiles } from '@/lib/export';
 import { useDrainOnForeground } from '@/lib/notifications/useDrainOnForeground';
 import { usePendingReminder } from '@/lib/notifications/usePendingReminder';
 import { useStore } from '@/lib/store';
@@ -145,16 +146,31 @@ const styles = StyleSheet.create({
 });
 
 /**
- * Mount-only effect host for the notification queue drain and the pending
- * review reminder. Lives inside HydrationGate so the store is guaranteed-ready
- * before we start inserting pending rows or counting them.
+ * Mount-only effect host for the notification queue drain, the pending
+ * review reminder and post-start cleanup. Lives inside HydrationGate so the
+ * store is guaranteed-ready before we start inserting pending rows or
+ * counting them.
  */
 function NotificationDrainer() {
   useDrainOnForeground();
   usePendingReminder();
   useNotificationRouting();
   useNewDayOnForeground();
+  useClearSharedFilesOnStart();
   return null;
+}
+
+/**
+ * Once per app start, after hydration and after the first frame: delete the
+ * export and diagnostics copies left from the last share.
+ */
+let sharedFilesCleared = false;
+function useClearSharedFilesOnStart() {
+  useEffect(() => {
+    if (sharedFilesCleared || !useStore.getState().hydrated) return;
+    sharedFilesCleared = true;
+    void clearSharedFiles();
+  }, []);
 }
 
 /**

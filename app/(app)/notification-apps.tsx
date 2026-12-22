@@ -15,7 +15,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import * as FileSystem from 'expo-file-system/legacy';
 import { useCallback, useEffect, useState } from 'react';
 import {
   AppState,
@@ -40,7 +39,7 @@ import { Button } from '@/components/ui/Button';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { THEME } from '@/constants/theme';
-import { deleteSharedCopy } from '@/lib/export';
+import { writeSharedFile } from '@/lib/export';
 import {
   ALLOWED_PACKAGES,
   isAllowedPackage,
@@ -188,23 +187,21 @@ export default function NotificationAppsScreen() {
     setBusy(true);
     Sharing.isAvailableAsync()
       .then((available) => {
-        const dir = FileSystem.cacheDirectory;
-        if (!available || !dir) {
+        if (!available) {
           setMessage('Sharing isn’t available on this phone.');
           return;
         }
-        const uri = `${dir}tuckaway-notification-diagnostics.txt`;
-        // Deleted once the share sheet returns, whatever happened there.
-        return FileSystem.writeAsStringAsync(uri, buildDiagnosticsReport(snap), {
-          encoding: FileSystem.EncodingType.UTF8,
-        })
-          .then(() =>
-            Sharing.shareAsync(uri, {
-              mimeType: 'text/plain',
-              dialogTitle: 'Tuckaway notification diagnostics',
-            }),
-          )
-          .finally(() => deleteSharedCopy(uri));
+        // Stays until the next export or report, or the next app start: the
+        // receiving app may read it after the share sheet has closed.
+        return writeSharedFile(
+          'tuckaway-notification-diagnostics.txt',
+          buildDiagnosticsReport(snap),
+        ).then((uri) =>
+          Sharing.shareAsync(uri, {
+            mimeType: 'text/plain',
+            dialogTitle: 'Tuckaway notification diagnostics',
+          }),
+        );
       })
       .catch((e: unknown) => {
         console.warn(e instanceof Error ? e.name : typeof e);
