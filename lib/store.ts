@@ -76,7 +76,8 @@ type StoreActions = {
   insertExpenses: (rows: ImportedExpense[]) => Promise<Expense[]>;
   /**
    * Inserts CSV rows in one transaction, skipping rows that already exist
-   * (same date, time, amount, type and merchant).
+   * (same date, time, amount, type and merchant). Hidden rejected rows don't
+   * count (`dedupeImport`); the drain still reads the full list.
    */
   importExpenses: (
     rows: ImportedExpense[],

@@ -191,9 +191,10 @@ export default function NotificationAppsScreen() {
           setMessage('Sharing isn’t available on this phone.');
           return;
         }
-        // Stays until the next export or report, or the next app start: the
-        // receiving app may read it after the share sheet has closed.
+        // Stays until the next report or the next app start: the receiving
+        // app may read it after the share sheet has closed.
         return writeSharedFile(
+          'diagnostics',
           'tuckaway-notification-diagnostics.txt',
           buildDiagnosticsReport(snap),
         ).then((uri) =>

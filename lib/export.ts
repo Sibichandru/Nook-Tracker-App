@@ -26,8 +26,9 @@ const LEGACY_SHARED_FILE =
 /**
  * Deletes every file written for sharing: the shared folder in the cache, and
  * old export/diagnostics copies in the document directory (matched by name;
- * nothing else there is touched). Not deleted right after sharing because the
- * receiving app may still be reading the file. Idempotent; never rejects.
+ * nothing else there is touched). Run once per app start. Not deleted right
+ * after sharing because the receiving app may still be reading the file.
+ * Idempotent; never rejects.
  */
 export function clearSharedFiles(): Promise<void> {
   const shared = sharedDir();
@@ -50,18 +51,21 @@ export function clearSharedFiles(): Promise<void> {
 }
 
 /**
- * Writes `contents` as the only file in the shared folder (earlier shared
- * copies are cleared first) and returns its URI.
+ * Writes `contents` as the only file of its kind in the shared folder and
+ * returns its URI. Only the earlier copy of the same kind is cleared, so a
+ * diagnostics report can't remove an export another app is still reading.
  */
 export async function writeSharedFile(
+  kind: 'export' | 'diagnostics',
   filename: string,
   contents: string,
 ): Promise<string> {
-  const dir = sharedDir();
-  if (!dir) {
+  const shared = sharedDir();
+  if (!shared) {
     throw new Error('No cache directory available on this platform.');
   }
-  await clearSharedFiles();
+  const dir = `${shared}${kind}/`;
+  await FileSystem.deleteAsync(dir, { idempotent: true });
   await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
   const uri = dir + filename;
   await FileSystem.writeAsStringAsync(uri, contents, {
@@ -80,6 +84,7 @@ export async function writeExpensesCSV(
 ): Promise<ExportResult> {
   const filename = `tuckaway-export-${toISODate(new Date())}.csv`;
   const uri = await writeSharedFile(
+    'export',
     filename,
     expensesToCSV(expenses, categoriesById),
   );
@@ -104,8 +109,8 @@ export async function shareFile(uri: string, filename: string): Promise<void> {
 
 /**
  * Convenience wrapper for the Settings screen: write + share in one call.
- * The file stays in the shared folder until the next export or diagnostics
- * report, or the next app start ({@link clearSharedFiles}).
+ * The file stays in the shared folder until the next export or the next app
+ * start ({@link clearSharedFiles}).
  */
 export async function exportAndShareExpenses(
   expenses: Expense[],

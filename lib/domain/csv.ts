@@ -118,6 +118,7 @@ export type ImportResult = {
 };
 
 type DedupeFields = Pick<Expense, 'date' | 'time' | 'amount' | 'type' | 'merchant'>;
+type ExistingFields = DedupeFields & Pick<Expense, 'status'>;
 
 const dedupeKey = (e: DedupeFields): string =>
   `${e.date}|${e.time}|${e.amount}|${e.type}|${e.merchant ?? ''}`;
@@ -127,13 +128,16 @@ const dedupeKey = (e: DedupeFields): string =>
  * overlapping one) doesn't duplicate everything. Matches only against
  * `existing`, one-for-one: two equal coffees on the same minute are
  * legitimate, so each existing row absorbs at most one imported twin.
+ * Rejected rows are skipped: they are hidden, never exported, and have their
+ * merchant cleared, so they could only swallow a genuinely new row.
  */
 export function dedupeImport(
   rows: ImportedExpense[],
-  existing: DedupeFields[],
+  existing: ExistingFields[],
 ): { fresh: ImportedExpense[]; skipped: number } {
   const known = new Map<string, number>();
   for (const e of existing) {
+    if (e.status === 'rejected') continue;
     const k = dedupeKey(e);
     known.set(k, (known.get(k) ?? 0) + 1);
   }

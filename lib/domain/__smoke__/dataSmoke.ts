@@ -68,6 +68,15 @@ check('dedupeImport: null merchants match each other', () => {
   assert.equal(dedupeImport([noMerchant], [{ ...noMerchant }]).skipped, 1);
 });
 
+check('dedupeImport: a hidden rejected row never swallows an imported row', () => {
+  const noMerchant = row({ merchant: null });
+  const rejected = { ...noMerchant, source: 'notification' as const, status: 'rejected' as const };
+  assert.deepEqual(dedupeImport([noMerchant], [rejected]), {
+    fresh: [noMerchant],
+    skipped: 0,
+  });
+});
+
 check('csv: text a spreadsheet would run as a formula is neutralised on export and restored on import', () => {
   const e = row({ merchant: '=1+1', note: '@SUM(A1)', tags: ['-x'] }) as unknown as Expense;
   const csv = expensesToCSV([e], new Map());

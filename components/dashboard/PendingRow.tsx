@@ -85,7 +85,7 @@ export function PendingRow({
     removing.current = true;
     Alert.alert(
       'Remove this?',
-      'It will be removed from your to-review list and its message text deleted.',
+      'It will be removed from your to-review list, and its text and merchant name deleted.',
       [
         {
           text: 'Cancel',
