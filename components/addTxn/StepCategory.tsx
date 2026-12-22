@@ -141,7 +141,7 @@ function makeStyles(palette: Palette) {
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'space-between',
-      gap: 8,
+      // No `gap`: Yoga counts it when wrapping, so four 23.5% tiles + gap wrap to 3 per row.
       rowGap: 10,
     },
     tile: {
@@ -161,6 +161,8 @@ function makeStyles(palette: Palette) {
       textAlign: 'center',
     },
     newButton: {
+      minHeight: 48,
+      justifyContent: 'center',
       paddingVertical: 12,
       borderRadius: 12,
       borderWidth: 1,

@@ -20,6 +20,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
 import { IconCircle } from '@/components/ui/IconCircle';
@@ -73,7 +74,9 @@ const ICON_OPTIONS: PIconName[] = [
 export const AddCategorySheet = forwardRef<AddCategorySheetRef, AddCategorySheetProps>(
   function AddCategorySheet({ onDismiss }, ref) {
     const { palette } = useTheme();
-    const styles = makeStyles(palette);
+    // Edge-to-edge: keep Save above the system bar and the sheet below the status bar.
+    const insets = useSafeAreaInsets();
+    const styles = makeStyles(palette, insets.bottom);
     const sheetRef = useRef<BottomSheetModal>(null);
     const { height: windowHeight } = useWindowDimensions();
     const addCategory = useStore((s) => s.addCategory);
@@ -139,6 +142,7 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef, AddCategorySheet
         ref={sheetRef}
         enableDynamicSizing
         maxDynamicContentSize={maxSheetHeight}
+        topInset={insets.top}
         backdropComponent={renderBackdrop}
         backgroundStyle={{ backgroundColor: palette.surface }}
         handleIndicatorStyle={{ backgroundColor: palette.borderStrong }}
@@ -205,6 +209,7 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef, AddCategorySheet
                     accessibilityState={{ selected: c === color }}
                     accessibilityLabel={COLOR_NAMES[c] ?? `Colour ${i + 1}`}
                     onPress={() => setColor(c)}
+                    hitSlop={6}
                     style={[
                       styles.colorSwatch,
                       {
@@ -235,12 +240,12 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef, AddCategorySheet
   },
 );
 
-function makeStyles(palette: Palette) {
+function makeStyles(palette: Palette, bottomInset: number) {
   return StyleSheet.create({
     container: {
       paddingHorizontal: 18,
       paddingTop: 6,
-      paddingBottom: 18,
+      paddingBottom: 18 + bottomInset,
       gap: 12,
     },
     body: {

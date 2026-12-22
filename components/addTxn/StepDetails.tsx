@@ -26,10 +26,14 @@ type StepDetailsProps = {
 };
 
 // Same formatters as the lists: "Today, 2:05 pm", "Wed, 22 Apr, 2:05 pm";
-// another year adds it: "22 Dec 2025, 2:05 pm".
+// another year adds it: "22 Dec 2025, 2:05 pm" (but 31 Dec on 1 Jan is "Yesterday").
 const formatDateTime = (date: string, time: string): string => {
-  const thisYear = date.startsWith(`${new Date().getFullYear()}-`);
-  return `${thisYear ? fmtDay(date) : fmtDate(date)}, ${fmtTime(time)}`;
+  const day = fmtDay(date);
+  const keepDay =
+    day === 'Today' ||
+    day === 'Yesterday' ||
+    date.startsWith(`${new Date().getFullYear()}-`);
+  return `${keepDay ? day : fmtDate(date)}, ${fmtTime(time)}`;
 };
 
 export function StepDetails({
@@ -98,6 +102,7 @@ export function StepDetails({
       <View style={styles.fieldGroup}>
         <Text style={styles.label}>TAGS (comma-separated)</Text>
         <BottomSheetTextInput
+          accessibilityLabel="Tags"
           placeholder="lunch, work, recurring"
           placeholderTextColor={palette.inkSoft}
           value={tagInput}

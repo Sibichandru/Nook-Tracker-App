@@ -22,6 +22,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
 import { SHEET_MAX_HEIGHT_RATIO, SheetHeader } from '@/components/ui/SheetHeader';
@@ -65,7 +66,10 @@ function primaryLabel(mode: 'create' | 'edit' | 'review', step: number): string 
 export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
   function AddTxnSheet(_props, ref) {
     const { palette } = useTheme();
-    const styles = makeStyles(palette);
+    // Edge-to-edge: keep the button above the system bar and the sheet below
+    // the status bar.
+    const insets = useSafeAreaInsets();
+    const styles = makeStyles(palette, insets.bottom);
     const sheetRef = useRef<BottomSheetModal>(null);
     const scrollRef = useRef<BottomSheetScrollViewMethods>(null);
     const { height: windowHeight } = useWindowDimensions();
@@ -243,6 +247,7 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
         ref={sheetRef}
         enableDynamicSizing
         maxDynamicContentSize={maxSheetHeight}
+        topInset={insets.top}
         backdropComponent={renderBackdrop}
         backgroundStyle={{ backgroundColor: palette.surface }}
         handleIndicatorStyle={{ backgroundColor: palette.borderStrong }}
@@ -268,6 +273,7 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
                 style={styles.counter}
                 numberOfLines={1}
                 maxFontSizeMultiplier={1.3}
+                accessibilityLiveRegion="polite"
                 accessibilityLabel={`${STEP_TITLES[state.step]}, step ${state.step + 1} of 3`}
               >
                 {STEP_TITLES[state.step]} · {state.step + 1}/3
@@ -341,7 +347,7 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
   },
 );
 
-function makeStyles(palette: Palette) {
+function makeStyles(palette: Palette, bottomInset: number) {
   return StyleSheet.create({
     container: {
       // contentContainerStyle: no flex/flexGrow — dynamic sizing reads the
@@ -349,7 +355,7 @@ function makeStyles(palette: Palette) {
       // sheet behaviour.
       paddingHorizontal: 18,
       paddingTop: 6,
-      paddingBottom: 18,
+      paddingBottom: 18 + bottomInset,
       gap: 12,
     },
     counter: {
