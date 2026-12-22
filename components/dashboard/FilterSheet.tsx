@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { parseISODate } from '@/lib/domain/dates';
+import { isCustomRangeComplete, normalizeRange } from '@/lib/domain/filters';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Filters, PaymentMethod, Period } from '@/lib/types';
@@ -145,25 +146,20 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
         minAmount: parseAmount(minAmountText),
         maxAmount: parseAmount(maxAmountText),
         tags,
+        ...(draft.period === 'custom'
+          ? normalizeRange(draft.startDate, draft.endDate)
+          : { startDate: undefined, endDate: undefined }),
       });
       setActivePeriod(draft.period);
       sheetRef.current?.dismiss();
     };
 
+    // Resets the draft only; nothing changes until Apply.
     const handleReset = () => {
       setDraft(DEFAULT_FILTERS);
       setMinAmountText('');
       setMaxAmountText('');
       setTagsInput('');
-      // setFilters merges, so hidden filters must be cleared with explicit undefineds.
-      setFilters({
-        ...DEFAULT_FILTERS,
-        minAmount: undefined,
-        maxAmount: undefined,
-        startDate: undefined,
-        endDate: undefined,
-      });
-      setActivePeriod('month');
     };
 
     const handleDateChange = (field: 'startDate' | 'endDate') => (
@@ -213,6 +209,8 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
                   <Pressable
                     style={styles.dateCol}
                     onPress={() => setDatePicker('start')}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Start date, ${draft.startDate ?? 'not set'}`}
                   >
                     <Text style={styles.amountLabel}>Start</Text>
                     <Text style={styles.dateValue}>
@@ -222,6 +220,8 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
                   <Pressable
                     style={styles.dateCol}
                     onPress={() => setDatePicker('end')}
+                    accessibilityRole="button"
+                    accessibilityLabel={`End date, ${draft.endDate ?? 'not set'}`}
                   >
                     <Text style={styles.amountLabel}>End</Text>
                     <Text style={styles.dateValue}>
@@ -315,6 +315,7 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
               label="Apply filters"
               variant="primary"
               onPress={handleApply}
+              disabled={draft.period === 'custom' && !isCustomRangeComplete(draft)}
               fullWidth
             />
           </View>

@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { IconCircle } from '@/components/ui/IconCircle';
 import { PIcon } from '@/components/ui/PIcon';
@@ -18,12 +18,12 @@ type PendingRowProps = {
 };
 
 /**
- * A `status: 'pending'` detection from the notification listener.
+ * A `status: 'pending'` captured item from the notification listener.
  *
  *   - Tick:  confirms the row. Opens the review sheet if category is still
  *            'uncategorized' (the parser doesn't infer categories), otherwise
  *            flips status directly with a success haptic.
- *   - Cross: rejects via Alert confirmation. Rejected rows are soft-deleted
+ *   - Cross: asks to confirm, then rejects. Rejected rows are soft-deleted
  *            and recoverable from search (iter 35).
  *   - Body:  opens the review sheet prefilled for edit-and-confirm.
  */
@@ -56,20 +56,36 @@ export function PendingRow({
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
       () => {},
     );
-    await confirmExpense(expense.id).finally(() => setBusy(null));
+    await confirmExpense(expense.id)
+      .catch(() => showFailure("Couldn't confirm this. Try again."))
+      .finally(() => setBusy(null));
   };
 
-  const handleReject = async () => {
-    if (busy) return;
+  const doReject = async () => {
     setBusy('reject');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    await rejectExpense(expense.id).finally(() => setBusy(null));
+    await rejectExpense(expense.id)
+      .catch(() => showFailure("Couldn't remove this. Try again."))
+      .finally(() => setBusy(null));
+  };
+
+  // Same wording as the review sheet's remove prompt (AddTxnSheet).
+  const handleReject = () => {
+    if (busy) return;
+    Alert.alert(
+      'Remove this?',
+      'It will be removed from your to-review list and its message text deleted.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Remove', style: 'destructive', onPress: doReject },
+      ],
+    );
   };
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Review pending ${formatINR(expense.amount)}${expense.merchant ? ` from ${expense.merchant}` : ''}`}
+      accessibilityLabel={`Review ${formatINR(expense.amount)}${expense.merchant ? ` from ${expense.merchant}` : ''}`}
       onPress={() => onReview(expense)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
@@ -92,7 +108,7 @@ export function PendingRow({
       </Text>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Reject detection"
+        accessibilityLabel="Remove this"
         onPress={handleReject}
         disabled={busy !== null}
         hitSlop={6}
@@ -116,7 +132,7 @@ export function PendingRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
-          isUncategorized ? 'Review and confirm' : 'Confirm detection'
+          isUncategorized ? 'Review and confirm' : 'Confirm transaction'
         }
         onPress={handleConfirm}
         disabled={busy !== null}
@@ -140,6 +156,10 @@ export function PendingRow({
       </Pressable>
     </Pressable>
   );
+}
+
+function showFailure(message: string) {
+  Alert.alert('Something went wrong', message);
 }
 
 function makeStyles(palette: Palette, isLast: boolean) {

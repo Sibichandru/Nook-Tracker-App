@@ -96,7 +96,7 @@ export function LineChart({
             cy={lastPoint.y}
             r={4}
             fill={accent.base}
-            stroke="#FFFFFF"
+            stroke={palette.surface}
             strokeWidth={2}
           />
         ) : null}

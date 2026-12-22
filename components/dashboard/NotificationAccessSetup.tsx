@@ -48,6 +48,9 @@ export const NOTIFICATION_SETUP_DISMISS_KEY = 'nook:notificationSetupDismissed';
 // Installer packages that route through the Play Store. Anything else
 // (including null/empty/shell installer) is treated as sideloaded so we
 // show the restricted-settings step defensively.
+// Approximate card height held while the dismissal flag loads.
+const RESERVED_HEIGHT = 150;
+
 const PLAY_STORE_INSTALLERS = new Set(['com.android.vending']);
 
 /**
@@ -71,15 +74,16 @@ export function NotificationAccessSetup() {
   const [dismissed, setDismissed] = useState<boolean | null>(null);
   const [isSideloaded, setIsSideloaded] = useState<boolean>(true);
 
-  // Load dismissal state once on mount. While it's `null` we don't render
-  // anything — avoids a flash of the card before AsyncStorage resolves.
+  // Load dismissal state on mount and whenever capture flips, because
+  // Settings clears the stored flag when capture is switched back on. While it's
+  // `null` we don't show the card (see the reserved space below).
   useEffect(() => {
     AsyncStorage.getItem(NOTIFICATION_SETUP_DISMISS_KEY)
       .then((raw) => setDismissed(raw === '1'))
       .catch(() => setDismissed(false));
     setIsSideloaded(!PLAY_STORE_INSTALLERS.has(getInstallerPackageName()));
     setRestrictiveOem(RESTRICTIVE_OEM_RE.test(getManufacturer()));
-  }, []);
+  }, [captureEnabled]);
 
   const refresh = useCallback(() => {
     const nowGranted = isPermissionGranted();
@@ -109,7 +113,14 @@ export function NotificationAccessSetup() {
   };
 
   if (!captureEnabled) return null;
-  if (granted === null || dismissed === null) return null;
+  if (granted === null) return null;
+  // The dismissal flag is async. If the card would otherwise show, hold roughly
+  // its height so the hero card and list below don't jump when it resolves.
+  if (dismissed === null) {
+    return !granted || restrictiveOem ? (
+      <View style={{ minHeight: RESERVED_HEIGHT }} />
+    ) : null;
+  }
   if (dismissed) return null;
   // Granted-but-not-working is the case this card previously hid from: on a
   // restrictive ROM the permission reads as on while the listener never binds,
@@ -238,6 +249,7 @@ function Step({ index, palette, accent, title, body, ctaLabel, onPress }: StepPr
           <Pressable
             onPress={onPress}
             accessibilityRole="button"
+            accessibilityLabel={`${ctaLabel}: ${title}`}
             style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
           >
             <Text style={styles.ctaText}>{ctaLabel}</Text>

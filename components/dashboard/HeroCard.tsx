@@ -1,6 +1,6 @@
 import { endOfMonth } from 'date-fns/endOfMonth';
 import { startOfMonth } from 'date-fns/startOfMonth';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
@@ -12,7 +12,7 @@ import {
 import { formatINR } from '@/lib/domain/currency';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
-import type { Category, ChartKind, Expense } from '@/lib/types';
+import type { Category, ChartKind, Expense, Period } from '@/lib/types';
 
 import { ChartDropdown } from './ChartDropdown';
 import { BarChart } from './charts/BarChart';
@@ -34,6 +34,7 @@ export function HeroCard({ label, total, trendPct, expenses }: HeroCardProps) {
   const styles = makeStyles(palette);
 
   const activeChart = useStore((s) => s.ui.activeChart);
+  const activePeriod = useStore((s) => s.ui.activePeriod);
   const setActiveChart = useStore((s) => s.setActiveChart);
   const allExpensesRaw = useStore((s) => s.expenses);
   const categories = useStore((s) => s.categories);
@@ -55,7 +56,7 @@ export function HeroCard({ label, total, trendPct, expenses }: HeroCardProps) {
     [budgets],
   );
 
-  const chart = useMemo(
+  const { node: chart, caption, summary } = useMemo(
     () =>
       renderChart(
         activeChart,
@@ -71,6 +72,8 @@ export function HeroCard({ label, total, trendPct, expenses }: HeroCardProps) {
 
   const trendIsUp = trendPct !== null && trendPct > 0;
   const trendColor = trendIsUp ? palette.negative : palette.positive;
+  const trendVs = TREND_VS[activePeriod];
+  const trendPctText = Math.abs(trendPct ?? 0).toFixed(0);
 
   return (
     <Card style={styles.card} padding={20} radius={20} elevation="sm">
@@ -79,22 +82,45 @@ export function HeroCard({ label, total, trendPct, expenses }: HeroCardProps) {
           <Text style={styles.label}>{label}</Text>
           <Text style={styles.amount}>{formatINR(total)}</Text>
           {trendPct !== null ? (
-            <View style={styles.trend}>
+            <View
+              style={styles.trend}
+              accessible
+              accessibilityLabel={`${trendIsUp ? 'Up' : 'Down'} ${trendPctText} percent ${trendVs}`}
+            >
               <Text style={[styles.trendArrow, { color: trendColor }]}>
                 {trendIsUp ? '↑' : '↓'}
               </Text>
               <Text style={[styles.trendText, { color: trendColor }]}>
-                {Math.abs(trendPct).toFixed(0)}% vs last
+                {trendPctText}% {trendVs}
               </Text>
             </View>
           ) : null}
         </View>
         <ChartDropdown value={activeChart} onChange={setActiveChart} />
       </View>
-      {chart}
+      <View accessible accessibilityLabel={summary}>
+        {chart}
+      </View>
+      {caption ? <Text style={styles.caption}>{caption}</Text> : null}
     </Card>
   );
 }
+
+const TREND_VS: Record<Period, string> = {
+  day: 'vs yesterday',
+  week: 'vs last week',
+  month: 'vs last month',
+  year: 'vs last year',
+  custom: 'vs the previous period',
+};
+
+type ChartView = {
+  node: ReactNode;
+  /** Says what the chart covers when it differs from the headline above it. */
+  caption: string | null;
+  /** One-sentence screen-reader summary. */
+  summary: string;
+};
 
 function renderChart(
   kind: ChartKind,
@@ -104,16 +130,26 @@ function renderChart(
   total: number,
   used: number,
   monthlyBudget: number,
-) {
+): ChartView {
   switch (kind) {
     case 'bar': {
       // 24-day window regardless of active period
+      // Bars ignore period and filters; the caption says so.
       const data = dailyTotals(allExpenses, 24);
-      return <BarChart data={data} />;
+      const sum = data.reduce((a, d) => a + d.amount, 0);
+      return {
+        node: <BarChart data={data} />,
+        caption: 'Last 24 days, all spending',
+        summary: `Daily spending for the last 24 days, ${formatINR(sum)} in total.`,
+      };
     }
     case 'donut': {
       const buckets = topCategoryBuckets(expensesInPeriod, categoriesById);
-      return <DonutChart buckets={buckets} total={total} />;
+      return {
+        node: <DonutChart buckets={buckets} total={total} />,
+        caption: null,
+        summary: `Spending by category, ${formatINR(total)} in total.`,
+      };
     }
     case 'line': {
       const data = dailyTotals(allExpenses, 30);
@@ -123,10 +159,22 @@ function renderChart(
         endOfMonth(now).getDate() - startOfMonth(now).getDate() + 1;
       const budgetPerDay =
         monthlyBudget > 0 ? monthlyBudget / daysInMonth : null;
-      return <LineChart data={data} budgetPerDay={budgetPerDay} />;
+      const sum = data.reduce((a, d) => a + d.amount, 0);
+      return {
+        node: <LineChart data={data} budgetPerDay={budgetPerDay} />,
+        caption: 'Last 30 days, all spending',
+        summary: `Spending trend for the last 30 days, ${formatINR(sum)} in total.`,
+      };
     }
     case 'budget':
-      return <BudgetRing used={used} budget={monthlyBudget} />;
+      return {
+        node: <BudgetRing used={used} budget={monthlyBudget} />,
+        caption: 'This month, all spending',
+        summary:
+          monthlyBudget > 0
+            ? `${formatINR(used)} spent of a ${formatINR(monthlyBudget)} budget this month.`
+            : `${formatINR(used)} spent this month. No budget set.`,
+      };
   }
 }
 
@@ -165,6 +213,12 @@ function makeStyles(palette: Palette) {
     trendArrow: {
       fontFamily: 'Inter_700Bold',
       fontSize: 13,
+    },
+    caption: {
+      fontFamily: 'Inter_400Regular',
+      fontSize: 11.5,
+      color: palette.inkMuted,
+      marginTop: -8,
     },
     trendText: {
       fontFamily: 'Inter_600SemiBold',

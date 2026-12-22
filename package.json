@@ -19,7 +19,8 @@
     "smoke:recurring": "node --experimental-strip-types lib/domain/__smoke__/recurringSmoke.ts",
     "smoke:capture": "node --experimental-strip-types lib/notifications/__smoke__/captureSmoke.ts",
     "smoke:data": "node --experimental-strip-types lib/domain/__smoke__/dataSmoke.ts",
-    "smoke:auth": "node --experimental-strip-types lib/domain/__smoke__/authSmoke.ts"
+    "smoke:auth": "node --experimental-strip-types lib/domain/__smoke__/authSmoke.ts",
+    "smoke:filters": "node --experimental-strip-types lib/domain/__smoke__/filtersSmoke.ts"
   },
   "dependencies": {
     "@expo-google-fonts/dm-serif-display": "^0.4.2",

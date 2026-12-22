@@ -2,6 +2,7 @@ import { forwardRef, type RefObject } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { Chip } from '@/components/ui/Chip';
+import { countSheetFilters } from '@/lib/domain/filters';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 
@@ -24,6 +25,9 @@ export const FilterChips = forwardRef<ScrollView, FilterChipsProps>(
     const setActiveCategoryFilter = useStore(
       (s) => s.setActiveCategoryFilter,
     );
+    const filters = useStore((s) => s.filters);
+    const activePeriod = useStore((s) => s.ui.activePeriod);
+    const sheetCount = countSheetFilters(filters, activePeriod);
 
     return (
       <ScrollView
@@ -33,14 +37,15 @@ export const FilterChips = forwardRef<ScrollView, FilterChipsProps>(
         contentContainerStyle={styles.row}
       >
         <Chip
-          label="Filters"
+          label={sheetCount > 0 ? `Filters · ${sheetCount}` : 'Filters'}
+          active={sheetCount > 0}
           icon="filter"
           iconColor={accent.base}
           onPress={() => filterSheetRef.current?.open()}
         />
         <Chip
           label="All"
-          active={activeFilter === null}
+          active={activeFilter === null && sheetCount === 0}
           onPress={() => setActiveCategoryFilter(null)}
         />
         {categories.map((c) => (

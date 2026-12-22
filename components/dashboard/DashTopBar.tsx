@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -33,7 +33,7 @@ type DashTopBarProps = {
 };
 
 export function DashTopBar({ scrollY }: DashTopBarProps) {
-  const { palette } = useTheme();
+  const { palette, accent } = useTheme();
   const { user } = useAuth();
   const styles = makeStyles(palette);
   const initials = initialsFromName(user?.displayName);
@@ -65,12 +65,20 @@ export function DashTopBar({ scrollY }: DashTopBarProps) {
         hitSlop={6}
       >
         <LinearGradient
-          colors={['#f3c28a', '#c17a5a']}
+          colors={[accent.base, accent.deep]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.avatar}
         >
-          <Text style={styles.avatarText}>{initials}</Text>
+          {user?.photoURL ? (
+            <Image
+              source={{ uri: user.photoURL }}
+              accessibilityIgnoresInvertColors
+              style={styles.avatarImage}
+            />
+          ) : (
+            <Text style={styles.avatarText}>{initials}</Text>
+          )}
         </LinearGradient>
         <View>
           <Text style={styles.greeting}>{getGreeting()}</Text>
@@ -111,6 +119,19 @@ export function DashTopBar({ scrollY }: DashTopBarProps) {
             />
           </Pressable>
         ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          onPress={() => router.push('/settings' as never)}
+          style={styles.settingsButton}
+        >
+          <PIcon
+            name="settings"
+            size={20}
+            color={palette.ink}
+            strokeWidth={2}
+          />
+        </Pressable>
       </View>
 
       <Animated.View
@@ -144,6 +165,17 @@ function makeStyles(palette: Palette) {
       width: 34,
       height: 34,
       borderRadius: 999,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    avatarImage: {
+      width: 34,
+      height: 34,
+      borderRadius: 999,
+    },
+    settingsButton: {
+      width: 48,
+      height: 48,
       alignItems: 'center',
       justifyContent: 'center',
     },
