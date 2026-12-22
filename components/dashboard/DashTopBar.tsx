@@ -36,7 +36,7 @@ type DashTopBarProps = {
 export function DashTopBar({ scrollY }: DashTopBarProps) {
   const { palette, accent } = useTheme();
   const { user } = useAuth();
-  const styles = makeStyles(palette);
+  const styles = makeStyles(palette, accent.onFill);
   // Tracks the URL that failed, so a new photo URL gets a fresh try.
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
   const showPhoto = !!user?.photoURL && failedPhoto !== user.photoURL;
@@ -66,10 +66,9 @@ export function DashTopBar({ scrollY }: DashTopBarProps) {
         // Typed routes refresh on next `expo start`; cast covers the gap.
         onPress={() => router.push('/settings' as never)}
         style={styles.left}
-        hitSlop={6}
       >
         <LinearGradient
-          colors={[accent.base, accent.deep]}
+          colors={[accent.fill, accent.deep]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.avatar}
@@ -85,9 +84,11 @@ export function DashTopBar({ scrollY }: DashTopBarProps) {
             <Text style={styles.avatarText}>{initials}</Text>
           )}
         </LinearGradient>
-        <View>
+        <View style={styles.nameCol}>
           <Text style={styles.greeting}>{getGreeting()}</Text>
-          <Text style={styles.name}>{displayName}</Text>
+          <Text style={styles.name} numberOfLines={1}>
+            {displayName}
+          </Text>
         </View>
       </Pressable>
 
@@ -98,7 +99,6 @@ export function DashTopBar({ scrollY }: DashTopBarProps) {
             accessibilityLabel="Search"
             onPress={handleSearch}
             style={styles.iconButton}
-            hitSlop={6}
           >
             <PIcon
               name="search"
@@ -114,7 +114,6 @@ export function DashTopBar({ scrollY }: DashTopBarProps) {
             accessibilityLabel="Reports"
             onPress={handleReports}
             style={styles.iconButton}
-            hitSlop={6}
           >
             <PIcon
               name="trend"
@@ -128,7 +127,7 @@ export function DashTopBar({ scrollY }: DashTopBarProps) {
           accessibilityRole="button"
           accessibilityLabel="Settings"
           onPress={() => router.push('/settings' as never)}
-          style={styles.settingsButton}
+          style={styles.iconButton}
         >
           <PIcon
             name="settings"
@@ -151,7 +150,7 @@ export function DashTopBar({ scrollY }: DashTopBarProps) {
   );
 }
 
-function makeStyles(palette: Palette) {
+function makeStyles(palette: Palette, onAccent: string) {
   return StyleSheet.create({
     bar: {
       flexDirection: 'row',
@@ -165,6 +164,11 @@ function makeStyles(palette: Palette) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
+      flexShrink: 1,
+      minHeight: 48,
+    },
+    nameCol: {
+      flexShrink: 1,
     },
     avatar: {
       width: 34,
@@ -178,14 +182,8 @@ function makeStyles(palette: Palette) {
       height: 34,
       borderRadius: 999,
     },
-    settingsButton: {
-      width: 48,
-      height: 48,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
     avatarText: {
-      color: '#FFFFFF',
+      color: onAccent,
       fontFamily: 'Inter_600SemiBold',
       fontSize: 13,
     },
@@ -198,26 +196,16 @@ function makeStyles(palette: Palette) {
       fontFamily: 'Inter_700Bold',
       fontSize: 15,
       color: palette.ink,
-      lineHeight: 17,
     },
     right: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
     },
     iconButton: {
-      width: 38,
-      height: 38,
+      width: 48,
+      height: 48,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-    dot: {
-      position: 'absolute',
-      top: -2,
-      right: -2,
-      width: 7,
-      height: 7,
-      borderRadius: 999,
     },
     borderLine: {
       position: 'absolute',

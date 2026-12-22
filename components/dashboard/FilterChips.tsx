@@ -40,7 +40,8 @@ export const FilterChips = forwardRef<ScrollView, FilterChipsProps>(
           label={sheetCount > 0 ? `Filters · ${sheetCount}` : 'Filters'}
           active={sheetCount > 0}
           icon="filter"
-          iconColor={accent.base}
+          // Active: Chip's own on-fill colour.
+          iconColor={sheetCount > 0 ? undefined : accent.ink}
           onPress={() => filterSheetRef.current?.open()}
         />
         <Chip

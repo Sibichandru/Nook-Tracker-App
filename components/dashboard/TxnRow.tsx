@@ -13,6 +13,7 @@ import { IconCircle } from '@/components/ui/IconCircle';
 import { PIcon, type PIconName } from '@/components/ui/PIcon';
 import { categoryColor, categoryIcon } from '@/components/ui/categoryVisuals';
 import { formatINR } from '@/lib/domain/currency';
+import { fmtTime } from '@/lib/domain/dates';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Category, Density, Expense, PaymentMethod } from '@/lib/types';
 
@@ -22,6 +23,16 @@ const PAYMENT_ICON: Record<PaymentMethod, PIconName> = {
   upi: 'upi',
   bank: 'card',
 };
+
+/**
+ * 12-hour time for a list row, or '' when the row has no real time: the
+ * recurring engine stores "00:00" for its rows. A manual midnight entry still
+ * shows "12:00 am".
+ */
+export function rowTime(expense: Expense): string {
+  if (expense.source === 'recurring' && expense.time === '00:00') return '';
+  return fmtTime(expense.time);
+}
 
 /** Width of the revealed delete action panel. */
 const DELETE_ACTION_WIDTH = 84;
@@ -55,6 +66,7 @@ export function TxnRow({
   const isIncome = expense.type === 'income';
   const amountColor = isIncome ? palette.positive : palette.ink;
   const sign = isIncome ? '+' : '';
+  const time = rowTime(expense);
 
   const renderRightActions = (
     progress: SharedValue<number>,
@@ -96,8 +108,12 @@ export function TxnRow({
             color={palette.inkSoft}
             strokeWidth={2}
           />
-          <Text style={styles.metaDot}>·</Text>
-          <Text style={styles.metaText}>{expense.time}</Text>
+          {time ? (
+            <>
+              <Text style={styles.metaDot}>·</Text>
+              <Text style={styles.metaText}>{time}</Text>
+            </>
+          ) : null}
         </View>
       </View>
       <Text style={[styles.amount, { color: amountColor }]}>
@@ -142,6 +158,7 @@ function DeleteAction({
   styles: ReturnType<typeof makeStyles>;
   onPress: () => void;
 }) {
+  const { palette } = useTheme();
   const contentStyle = useAnimatedStyle(() => ({
     opacity: interpolate(
       progress.value,
@@ -172,7 +189,12 @@ function DeleteAction({
       ]}
     >
       <Animated.View style={[styles.deleteContent, contentStyle]}>
-        <PIcon name="close" size={18} color="#FFFFFF" strokeWidth={2.5} />
+        <PIcon
+          name="trash"
+          size={18}
+          color={palette.onNegative}
+          strokeWidth={2.5}
+        />
         <Text style={styles.deleteActionLabel}>Delete</Text>
       </Animated.View>
     </Pressable>
@@ -253,7 +275,7 @@ function makeStyles(palette: Palette, density: Density, isLast: boolean) {
     deleteActionLabel: {
       fontFamily: 'Inter_600SemiBold',
       fontSize: 12,
-      color: '#FFFFFF',
+      color: palette.onNegative,
     },
   });
 }

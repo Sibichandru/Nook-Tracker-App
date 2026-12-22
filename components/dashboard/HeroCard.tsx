@@ -90,7 +90,9 @@ export function HeroCard({ label, total, trendPct, expenses }: HeroCardProps) {
       <View style={styles.header}>
         <View style={styles.totalCol}>
           <Text style={styles.label}>{label}</Text>
-          <Text style={styles.amount}>{formatINR(total)}</Text>
+          <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>
+            {formatINR(total)}
+          </Text>
           {trendPct !== null ? (
             <View
               style={styles.trend}
@@ -198,8 +200,12 @@ function makeStyles(palette: Palette) {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'flex-start',
+      gap: 12,
     },
+    // Shrinks so a long custom-range label wraps instead of pushing the chart
+    // dropdown off a narrow phone.
     totalCol: {
+      flexShrink: 1,
       gap: 4,
     },
     label: {

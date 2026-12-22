@@ -5,10 +5,13 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 import { IconCircle } from '@/components/ui/IconCircle';
 import { PIcon } from '@/components/ui/PIcon';
 import { categoryColor, categoryIcon } from '@/components/ui/categoryVisuals';
+import { withAlpha } from '@/constants/theme';
 import { formatINR } from '@/lib/domain/currency';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Category, Expense } from '@/lib/types';
+
+import { rowTime } from './TxnRow';
 
 type PendingRowProps = {
   expense: Expense;
@@ -47,6 +50,7 @@ export function PendingRow({
   const isIncome = expense.type === 'income';
   const amountColor = isIncome ? palette.positive : palette.ink;
   const sign = isIncome ? '+' : '';
+  const time = rowTime(expense);
 
   const handleConfirm = async () => {
     if (busy) return;
@@ -115,8 +119,12 @@ export function PendingRow({
           <Text style={styles.metaText}>
             {isUncategorized ? 'Tap to categorize' : (category?.name ?? 'Other')}
           </Text>
-          <Text style={styles.metaDot}>·</Text>
-          <Text style={styles.metaText}>{expense.time}</Text>
+          {time ? (
+            <>
+              <Text style={styles.metaDot}>·</Text>
+              <Text style={styles.metaText}>{time}</Text>
+            </>
+          ) : null}
         </View>
       </View>
       <Text style={[styles.amount, { color: amountColor }]}>
@@ -128,7 +136,7 @@ export function PendingRow({
         accessibilityLabel="Remove this"
         onPress={handleReject}
         disabled={busy !== null}
-        hitSlop={6}
+        hitSlop={10}
         style={({ pressed }) => [
           styles.actionButton,
           styles.rejectButton,
@@ -153,7 +161,7 @@ export function PendingRow({
         }
         onPress={handleConfirm}
         disabled={busy !== null}
-        hitSlop={6}
+        hitSlop={10}
         style={({ pressed }) => [
           styles.actionButton,
           styles.confirmButton,
@@ -233,13 +241,16 @@ function makeStyles(palette: Palette, isLast: boolean) {
     actionPressed: {
       opacity: 0.6,
     },
+    // Each button's 28dp circle plus hitSlop 10 is a 48dp target. The extra
+    // margin keeps the ✕ and ✓ targets from overlapping.
     confirmButton: {
-      backgroundColor: `${palette.positive}1A`,
-      borderColor: `${palette.positive}55`,
+      marginLeft: 10,
+      backgroundColor: withAlpha(palette.positive, 0.1),
+      borderColor: withAlpha(palette.positive, 0.33),
     },
     rejectButton: {
-      backgroundColor: `${palette.negative}1A`,
-      borderColor: `${palette.negative}55`,
+      backgroundColor: withAlpha(palette.negative, 0.1),
+      borderColor: withAlpha(palette.negative, 0.33),
     },
   });
 }

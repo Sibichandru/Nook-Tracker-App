@@ -15,21 +15,23 @@
  *   - On every AppState 'active', re-checks `isPermissionGranted()` so the
  *     card disappears the moment the user grants access in Settings without
  *     them needing to tap anything in Nook.
- *   - Dismissal persists across launches (AsyncStorage). If the user later
- *     revokes the permission, the card will _not_ reappear automatically.
- *     Toggling the Settings switch off and back on clears the dismissal so
- *     the banner returns.
+ *   - Dismissal persists across launches (AsyncStorage) and is re-read each
+ *     time the dashboard regains focus, so "Show setup steps" on the Capture
+ *     screen (or switching capture back on in Settings) brings the card back
+ *     when the user returns.
  *
  * Step 1 (restricted settings) is hidden when `getInstallerPackageName()`
  * indicates a Play Store install — the restriction doesn't apply there.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, type AppStateStatus, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { PIcon } from '@/components/ui/PIcon';
+import { withAlpha } from '@/constants/theme';
 import {
   getInstallerPackageName,
   getManufacturer,
@@ -41,7 +43,7 @@ import {
   requestIgnoreBatteryOptimizations,
 } from 'nook-notification-listener';
 import { useStore } from '@/lib/store';
-import { useAccent, type Palette, useTheme } from '@/lib/theme';
+import { type Accent, useAccent, type Palette, useTheme } from '@/lib/theme';
 
 export const NOTIFICATION_SETUP_DISMISS_KEY = 'nook:notificationSetupDismissed';
 
@@ -62,7 +64,7 @@ const RESTRICTIVE_OEM_RE = /xiaomi|redmi|poco|oppo|realme|oneplus|vivo|iqoo|meiz
 export function NotificationAccessSetup() {
   const { palette } = useTheme();
   const accent = useAccent();
-  const styles = makeStyles(palette, accent.base, accent.soft);
+  const styles = makeStyles(palette, accent);
   const captureEnabled = useStore((s) => s.settings.notificationCaptureEnabled);
 
   const [granted, setGranted] = useState<boolean | null>(null);
@@ -71,16 +73,22 @@ export function NotificationAccessSetup() {
   const [dismissed, setDismissed] = useState<boolean | null>(null);
   const [isSideloaded, setIsSideloaded] = useState<boolean>(true);
 
-  // Load dismissal state on mount and whenever capture flips, because
-  // Settings clears the stored flag when capture is switched back on. While it's
-  // `null` we render nothing, avoiding a flash of the card.
-  useEffect(() => {
-    AsyncStorage.getItem(NOTIFICATION_SETUP_DISMISS_KEY)
-      .then((raw) => setDismissed(raw === '1'))
-      .catch(() => setDismissed(false));
-    setIsSideloaded(!PLAY_STORE_INSTALLERS.has(getInstallerPackageName()));
-    setRestrictiveOem(RESTRICTIVE_OEM_RE.test(getManufacturer()));
-  }, [captureEnabled]);
+  // Load dismissal state whenever the dashboard gains focus and whenever capture
+  // flips: Settings clears the stored flag when capture is switched back on, and
+  // the Capture screen clears it for "Show setup steps". Only the first load
+  // starts from `null` (render nothing); later loads keep the current value
+  // until the read lands, so a dismissed card never flashes.
+  useFocusEffect(
+    useCallback(() => {
+      // Nothing renders while capture is off; switching it on re-runs this.
+      if (!captureEnabled) return;
+      AsyncStorage.getItem(NOTIFICATION_SETUP_DISMISS_KEY)
+        .then((raw) => setDismissed(raw === '1'))
+        .catch(() => setDismissed(false));
+      setIsSideloaded(!PLAY_STORE_INSTALLERS.has(getInstallerPackageName()));
+      setRestrictiveOem(RESTRICTIVE_OEM_RE.test(getManufacturer()));
+    }, [captureEnabled]),
+  );
 
   const refresh = useCallback(() => {
     const nowGranted = isPermissionGranted();
@@ -120,7 +128,7 @@ export function NotificationAccessSetup() {
   // readable state at all, and isListenerConnected() is false for a moment
   // after cold start before Android binds us — gating on it would nag users
   // whose capture is fine. Restrictive ROM ⇒ show the steps once; the card is
-  // dismissible, and Settings → Manage captured apps has the live status.
+  // dismissible, and Settings → Capture has the live status.
   const needsOemSteps = restrictiveOem;
   if (granted && !needsOemSteps) return null;
 
@@ -147,7 +155,7 @@ export function NotificationAccessSetup() {
         </View>
         <Pressable
           onPress={handleDismiss}
-          hitSlop={8}
+          hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel="Dismiss setup"
           style={({ pressed }) => [styles.close, pressed && styles.closePressed]}
@@ -163,7 +171,7 @@ export function NotificationAccessSetup() {
           <Step
             index={nextStep()}
             palette={palette}
-            accent={accent.base}
+            accent={accent}
             title="Allow restricted settings"
             body="Open App Info → tap the ⋮ menu (top-right) → tap “Allow restricted settings”. Skip this if the option isn't there."
             ctaLabel="Open App Info"
@@ -174,7 +182,7 @@ export function NotificationAccessSetup() {
           <Step
             index={nextStep()}
             palette={palette}
-            accent={accent.base}
+            accent={accent}
             title="Turn on Notification Access"
             body="Find Tuckaway in the list and flip the toggle on. Confirm “Allow” when prompted."
             ctaLabel="Open Notification Access"
@@ -185,7 +193,7 @@ export function NotificationAccessSetup() {
           <Step
             index={nextStep()}
             palette={palette}
-            accent={accent.base}
+            accent={accent}
             title="Stop battery optimisation"
             body="Tap below, switch the list to “All apps”, find Tuckaway and choose “Don't optimise”."
             ctaLabel="Open battery settings"
@@ -196,7 +204,7 @@ export function NotificationAccessSetup() {
           <Step
             index={nextStep()}
             palette={palette}
-            accent={accent.base}
+            accent={accent}
             title="Enable Autostart"
             body="Turn Autostart on for Tuckaway, then lock Tuckaway in the Recents screen (swipe up, long-press Tuckaway, tap the padlock). Without this the listener never starts."
             ctaLabel="Open Autostart settings"
@@ -206,9 +214,9 @@ export function NotificationAccessSetup() {
         <Step
           index={nextStep()}
           palette={palette}
-          accent={accent.base}
+          accent={accent}
           title="Return to Tuckaway"
-          body="This card disappears automatically once capture is set up. Settings → Manage captured apps shows whether it's working."
+          body="This card disappears automatically once capture is set up. Settings → Capture shows whether it's working."
         />
       </View>
     </Card>
@@ -218,7 +226,7 @@ export function NotificationAccessSetup() {
 type StepProps = {
   index: number;
   palette: Palette;
-  accent: string;
+  accent: Accent;
   title: string;
   body: string;
   ctaLabel?: string;
@@ -240,9 +248,13 @@ function Step({ index, palette, accent, title, body, ctaLabel, onPress }: StepPr
             onPress={onPress}
             accessibilityRole="button"
             accessibilityLabel={`${ctaLabel}: ${title}`}
-            style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
+            style={styles.ctaTarget}
           >
-            <Text style={styles.ctaText}>{ctaLabel}</Text>
+            {({ pressed }) => (
+              <View style={[styles.cta, pressed && styles.ctaPressed]}>
+                <Text style={styles.ctaText}>{ctaLabel}</Text>
+              </View>
+            )}
           </Pressable>
         ) : null}
       </View>
@@ -250,11 +262,11 @@ function Step({ index, palette, accent, title, body, ctaLabel, onPress }: StepPr
   );
 }
 
-function makeStyles(palette: Palette, accentBase: string, accentSoft: string) {
+function makeStyles(palette: Palette, accent: Accent) {
   return StyleSheet.create({
     card: {
       borderWidth: 1.5,
-      borderColor: `${accentBase}55`,
+      borderColor: withAlpha(accent.base, 0.33),
       overflow: 'hidden',
     },
     header: {
@@ -269,7 +281,7 @@ function makeStyles(palette: Palette, accentBase: string, accentSoft: string) {
       width: 32,
       height: 32,
       borderRadius: 16,
-      backgroundColor: accentSoft,
+      backgroundColor: accent.soft,
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: 2,
@@ -315,7 +327,7 @@ function makeStyles(palette: Palette, accentBase: string, accentSoft: string) {
   });
 }
 
-function makeStepStyles(palette: Palette, accent: string) {
+function makeStepStyles(palette: Palette, accent: Accent) {
   return StyleSheet.create({
     row: {
       flexDirection: 'row',
@@ -326,7 +338,7 @@ function makeStepStyles(palette: Palette, accent: string) {
       width: 22,
       height: 22,
       borderRadius: 11,
-      backgroundColor: accent,
+      backgroundColor: accent.fill,
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: 1,
@@ -334,7 +346,7 @@ function makeStepStyles(palette: Palette, accent: string) {
     bulletText: {
       fontFamily: 'Inter_700Bold',
       fontSize: 12,
-      color: '#FFFFFF',
+      color: accent.onFill,
     },
     body: {
       flex: 1,
@@ -351,23 +363,27 @@ function makeStepStyles(palette: Palette, accent: string) {
       lineHeight: 18,
       color: palette.inkMuted,
     },
-    cta: {
+    // 48dp tall touch area around the smaller outlined button.
+    ctaTarget: {
       alignSelf: 'flex-start',
-      marginTop: 8,
+      minHeight: 48,
+      justifyContent: 'center',
+    },
+    cta: {
       paddingHorizontal: 12,
       paddingVertical: 7,
       borderRadius: 8,
       borderWidth: 1,
-      borderColor: accent,
+      borderColor: accent.base,
       backgroundColor: 'transparent',
     },
     ctaPressed: {
-      backgroundColor: `${accent}15`,
+      backgroundColor: withAlpha(accent.base, 0.08),
     },
     ctaText: {
       fontFamily: 'Inter_700Bold',
       fontSize: 12,
-      color: accent,
+      color: accent.ink,
     },
   });
 }

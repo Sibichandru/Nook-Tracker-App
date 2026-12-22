@@ -8,8 +8,9 @@ import Animated, {
 
 import { PIcon } from '@/components/ui/PIcon';
 import { Card } from '@/components/ui/Card';
+import { withAlpha } from '@/constants/theme';
 import { useStore } from '@/lib/store';
-import { useAccent, type Palette, useTheme } from '@/lib/theme';
+import { type Accent, useAccent, type Palette, useTheme } from '@/lib/theme';
 import type { Category, Expense } from '@/lib/types';
 
 import { PendingRow } from './PendingRow';
@@ -43,9 +44,11 @@ export function PendingTray({ pending, onReview }: PendingTrayProps) {
   const { palette } = useTheme();
   const accent = useAccent();
   const categories = useStore((s) => s.categories);
-  const styles = makeStyles(palette, accent.base);
+  const styles = makeStyles(palette, accent);
   const [collapsed, setCollapsed] = useState<boolean>(false);
-  const [showAll, setShowAll] = useState(false);
+  // How many rows to mount. "+N more" raises it to the backlog size at that
+  // moment, so a later, bigger backlog is capped again; collapsing resets it.
+  const [limit, setLimit] = useState(MAX_SHOWN);
 
   const categoriesById = useMemo<Map<string, Category>>(
     () => new Map(categories.map((c) => [c.id, c])),
@@ -63,12 +66,13 @@ export function PendingTray({ pending, onReview }: PendingTrayProps) {
   if (pending.length === 0) return null;
 
   const overflowing = pending.length > VISIBLE_ROW_COUNT;
-  const shown = showAll ? pending : pending.slice(0, MAX_SHOWN);
+  const shown = pending.slice(0, limit);
   const hiddenCount = pending.length - shown.length;
 
   const toggle = () => {
     const next = !collapsed;
     setCollapsed(next);
+    setLimit(MAX_SHOWN);
     chevronRotation.value = withTiming(next ? 0 : 90, { duration: 180 });
   };
 
@@ -119,7 +123,7 @@ export function PendingTray({ pending, onReview }: PendingTrayProps) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Show ${hiddenCount} more to review`}
-              onPress={() => setShowAll(true)}
+              onPress={() => setLimit(pending.length)}
               style={({ pressed }) => [styles.more, pressed && styles.headerPressed]}
             >
               <Text style={[styles.moreText, { color: accent.ink }]}>
@@ -133,12 +137,12 @@ export function PendingTray({ pending, onReview }: PendingTrayProps) {
   );
 }
 
-function makeStyles(palette: Palette, accentBase: string) {
+function makeStyles(palette: Palette, accent: Accent) {
   return StyleSheet.create({
     card: {
       overflow: 'hidden',
       borderWidth: 1.5,
-      borderColor: `${accentBase}55`,
+      borderColor: withAlpha(accent.base, 0.33),
     },
     header: {
       flexDirection: 'row',
@@ -147,6 +151,7 @@ function makeStyles(palette: Palette, accentBase: string) {
       paddingHorizontal: 14,
       paddingTop: 12,
       paddingBottom: 10,
+      minHeight: 48,
     },
     headerPressed: {
       opacity: 0.7,
@@ -168,21 +173,23 @@ function makeStyles(palette: Palette, accentBase: string) {
       height: 22,
       paddingHorizontal: 8,
       borderRadius: 11,
-      backgroundColor: accentBase,
+      backgroundColor: accent.fill,
       alignItems: 'center',
       justifyContent: 'center',
     },
     badgeText: {
       fontFamily: 'Inter_700Bold',
       fontSize: 11,
-      color: '#FFFFFF',
+      color: accent.onFill,
     },
     scrollableList: {
       maxHeight: MAX_LIST_HEIGHT,
     },
     more: {
+      minHeight: 48,
       paddingVertical: 12,
       alignItems: 'center',
+      justifyContent: 'center',
     },
     moreText: {
       fontFamily: 'Inter_600SemiBold',

@@ -8,8 +8,9 @@ import {
   View,
 } from 'react-native';
 
-import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
+import type { PIconName } from '@/components/ui/PIcon';
 import {
   type DayHeaderItem,
   emptyListKind,
@@ -72,7 +73,7 @@ export function renderPaneItem({ item }: ListRenderItemInfo<PaneItem>) {
     case 'title':
       return <TitleCell count={item.count} />;
     case 'empty':
-      return <EmptyState />;
+      return <EmptyCell />;
     case 'day':
       return <DayCell date={item.date} dailyTotal={item.dailyTotal} />;
     case 'txn':
@@ -167,7 +168,27 @@ const EMPTY_TITLE: Record<EmptyListKind, string> = {
   'first-run': 'No transactions yet',
 };
 
-function EmptyState() {
+const EMPTY_HINT: Record<EmptyListKind, string | undefined> = {
+  filtered: undefined,
+  period: 'Tap + to add a transaction',
+  'first-run': 'Tap + to add your first one',
+};
+
+const EMPTY_ICON: Record<EmptyListKind, PIconName> = {
+  filtered: 'filter',
+  period: 'calendar',
+  'first-run': 'wallet',
+};
+
+// Module-level so the cell passes the same objects on every render.
+const CLEAR_FILTERS = { label: 'Clear filters', onPress: clearFilters };
+const SET_UP_CAPTURE = {
+  label: 'Set up Capture',
+  onPress: () => router.push('/settings' as never),
+};
+const CAPTURE_HINT = `${EMPTY_HINT['first-run']}\n\nTuckaway can also pick up payments from bank and UPI notifications for you to review.`;
+
+function EmptyCell() {
   const styles = makeStyles(useTheme().palette);
   const expenses = useStore((s) => s.expenses);
   const filters = useStore((s) => s.filters);
@@ -181,43 +202,22 @@ function EmptyState() {
     activeCategoryFilter,
   );
 
+  const offerCapture = kind === 'first-run' && !captureOn;
+
   return (
-    <Card padding={28} radius={20} elevation="sm" style={styles.emptyCard}>
-      <View style={styles.empty}>
-        <Text style={styles.emptyText}>{EMPTY_TITLE[kind]}</Text>
-        {kind === 'filtered' ? (
-          <View style={styles.emptyAction}>
-            <Button
-              label="Clear filters"
-              variant="secondary"
-              size="sm"
-              onPress={clearFilters}
-            />
-          </View>
-        ) : (
-          <Text style={styles.emptyHint}>
-            {kind === 'period'
-              ? 'Tap + to add a transaction'
-              : 'Tap + to add your first one'}
-          </Text>
-        )}
-        {kind === 'first-run' && !captureOn ? (
-          <>
-            <Text style={[styles.emptyHint, styles.captureHint]}>
-              Tuckaway can also pick up payments from bank and UPI
-              notifications for you to review.
-            </Text>
-            <View style={styles.emptyAction}>
-              <Button
-                label="Set up Capture"
-                variant="secondary"
-                size="sm"
-                onPress={() => router.push('/settings' as never)}
-              />
-            </View>
-          </>
-        ) : null}
-      </View>
+    <Card radius={20} elevation="sm" style={styles.emptyCard}>
+      <EmptyState
+        icon={EMPTY_ICON[kind]}
+        title={EMPTY_TITLE[kind]}
+        hint={offerCapture ? CAPTURE_HINT : EMPTY_HINT[kind]}
+        action={
+          kind === 'filtered'
+            ? CLEAR_FILTERS
+            : offerCapture
+              ? SET_UP_CAPTURE
+              : undefined
+        }
+      />
     </Card>
   );
 }
@@ -276,27 +276,6 @@ function makeStyles(palette: Palette) {
     },
     emptyCard: {
       marginTop: 14,
-    },
-    empty: {
-      alignItems: 'center',
-      gap: 4,
-    },
-    emptyText: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 15,
-      color: palette.inkMuted,
-    },
-    emptyHint: {
-      fontFamily: 'Inter_400Regular',
-      fontSize: 13,
-      color: palette.inkSoft,
-    },
-    captureHint: {
-      marginTop: 12,
-      textAlign: 'center',
-    },
-    emptyAction: {
-      marginTop: 8,
     },
   });
 }

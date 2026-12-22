@@ -16,7 +16,7 @@ export function OnboardSlide({ icon, headline, body }: OnboardSlideProps) {
 
   return (
     <View style={styles.slide}>
-      <IconCircle name={icon} color={accent.base} size={96} solid />
+      <IconCircle name={icon} color={accent.fill} size={96} solid />
       <Text style={styles.headline}>{headline}</Text>
       <Text style={styles.body}>{body}</Text>
     </View>
