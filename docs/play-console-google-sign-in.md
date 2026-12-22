@@ -7,8 +7,8 @@ For the developer. Not for end users. Items marked **unverified** could not be c
 1. Open the Quiet Shelf Firebase project (`quietshelf-a100c`). The Web client ID in `lib/auth.ts` and the web app config in `lib/firebase.ts` must both come from this project. Go to Project settings → Your apps → Add app → Android.
 2. Enter package name `com.quietshelf.tuckaway`. Register the app. Skip the `google-services.json`, Gradle plugin and Firebase BoM steps the console shows next; this app does not use them.
 3. Add the SHA-1 and SHA-256 fingerprints of the EAS upload keystore. Run `eas credentials -p android`, choose the build profile, and read the fingerprints listed (**unverified**; fallback: `keytool -list -v -keystore <file>`).
-4. After you create the app in Play Console and upload the first bundle, open Play Console → App integrity → Play app signing. Copy the SHA-1 and SHA-256 of the **App signing key**. Whether this is visible before the first upload is **unverified**.
-5. Come back to Firebase → Project settings → your Android app → Add fingerprint, and add the Play app signing fingerprints. If you skip this, sign-in fails for testers with `DEVELOPER_ERROR` (code 10).
+4. After you create the app in Play Console and upload the first bundle, open the Play app signing page (type "Play app signing" in Play Console's search box). New apps use hybrid signing with Google-generated keys, which lists fingerprints for three keys under App signing key. Copy the SHA-1 and SHA-256 of every key listed. Whether this is visible before the first upload is **unverified**.
+5. Come back to Firebase → Project settings → your Android app → Add fingerprint, and add every Play app signing fingerprint from step 4. If you skip this, sign-in fails for testers with `DEVELOPER_ERROR` (code 10).
 6. Go to Authentication → Sign-in method → Google. Enable it and choose a support email. Save.
 7. The downloaded `google-services.json` is **not needed** by the app. Do not commit it.
 
@@ -21,7 +21,7 @@ The home page, privacy policy and account-deletion page are served free from Fir
 1. Sign in once: `npx firebase-tools login` (add `--no-localhost` if no browser opens on this machine).
 2. Deploy: `npx firebase-tools deploy --only hosting`. Needs Python 3 with the `markdown` package.
 3. Open `https://quietshelf-a100c.firebaseapp.com`, `/privacy-policy` and `/delete-account` and check each loads.
-4. Redeploy whenever you edit either Markdown file. Settings (Privacy policy, How to delete your account), the onboarding screen and the sign-in screen (Privacy Policy) link to these pages.
+4. Redeploy whenever you edit either Markdown file. Settings (Privacy policy, How to delete your account), the onboarding screen and the sign-in screen (Privacy policy) link to these pages.
 
 ## Google Auth Platform (OAuth consent screen)
 
@@ -34,14 +34,14 @@ The home page, privacy policy and account-deletion page are served free from Fir
 ## Build and test
 
 1. A preview build installed directly uses the EAS keystore fingerprint.
-2. A build delivered by a Play closed test uses the Play app signing fingerprint.
+2. A build delivered by a Play closed test uses the Play app signing fingerprints.
 3. Run this checklist on a real phone. Button names are the ones in the app today; if a later change renames one, look for the button in the same place.
 
 | Step | Expected result |
 |---|---|
 | First launch | Onboarding (three screens), then the sign-in screen with "Not now" |
 | Tap "Not now" | Dashboard opens. The app never asks again on later launches |
-| Onboarding, sign-in screen or Settings → Privacy Policy | The hosted privacy policy opens |
+| Onboarding, sign-in screen or Settings → Privacy policy | The hosted privacy policy opens |
 | Settings → How to delete your account | The hosted deletion page opens |
 | Settings → top card → Sign in → Sign in with Google | Sign-in completes and you are back on Settings |
 | Look at Settings and the dashboard | Settings shows your name and email. The dashboard top bar shows your Google photo (initials if it fails to load) and first name |
@@ -54,15 +54,16 @@ The home page, privacy policy and account-deletion page are served free from Fir
 | Sign in in airplane mode | No-internet message |
 | After deletion, open Firebase console → Authentication → Users | The user is gone |
 | Settings → Send feedback | Mail app opens, addressed to the support email, subject "Tuckaway feedback", body ends with the app version |
-| Settings → Notifications → Capture from notifications | A consent dialog appears first. "No thanks", back or tap outside leave it off; "I agree" turns it on |
-| Dashboard setup card → Open Notification Access | Android's Notification access list shows Tuckaway |
-| Settings → Capture from SMS | A second, separate consent dialog, with the same choices |
+| Settings → Notifications → Capture from notifications | A consent dialog titled "Turn on Capture?" appears first. "No thanks", back or tap outside leave it off; "I agree" turns it on |
+| Dashboard "Set up Capture" card → Open notification access (Settings → Capture has the same button) | Android's Notification access list shows Tuckaway |
+| Settings → Capture from SMS | A second, separate consent dialog titled "Also capture from SMS?", with the same choices |
 | With Capture on and access granted, make a small UPI payment, then open Tuckaway | The payment is in the to-review list. Its note is the notification text |
 | Remove that item (✕, then Remove) | It leaves the to-review list |
-| Settings → Capture → the battery settings button (shown only when Tuckaway is not exempt) | Android's battery-optimisation list opens. No one-tap exemption dialog |
+| Settings → Capture → Open battery settings (shown only when Tuckaway is not exempt; the dashboard card's button has the same name) | Android's battery-optimisation list opens. No one-tap exemption dialog |
+| Settings → Capture → Supported apps | The list includes "Amazon (for Amazon Pay)" |
 | Settings → Capture → Share diagnostics | The share sheet opens. The report has no notification text |
 | Turn Capture from notifications off | The switch goes off at once, the SMS switch and the Capture row disappear, and captured-but-unchecked notifications are discarded |
-| Install the closed-test build from Play, then sign in | Works (this uses the Play app signing fingerprint) |
+| Install the closed-test build from Play, then sign in | Works (this uses the Play app signing fingerprints) |
 
 ## Play Console forms
 
@@ -74,15 +75,16 @@ The home page, privacy policy and account-deletion page are served free from Fir
 | Does the app collect or share any of the required user data types? | Yes | Only when the user signs in: Firebase Authentication receives account data. Data sent to a service provider counts as collected |
 | Is all user data encrypted in transit? | Yes | Firebase uses HTTPS |
 | Do you provide a way for users to request that their data is deleted? | Yes | In the app (Settings → Delete account) and at the account deletion URL below |
+| Does your app allow users to create an account? | Yes: OAuth (Sign in with Google); deletion URL below | **unverified** wording |
 | Shared with third parties? | No | Firebase acts for the developer, so it is "collected", not "shared" |
 | Personal info → Name | Collected. Optional (users can choose). Not processed ephemerally. Purposes: App functionality, Account management | Stored in the Firebase account. Shown in Settings and on the dashboard |
 | Personal info → Email address | Collected. Optional. Purposes: App functionality, Account management | Stored in the Firebase account. Shown in Settings |
 | Personal info → User IDs | Collected. Optional. Purpose: Account management | The Firebase account ID |
 | Personal info → Other info (profile photo link) | Collected. Optional. Purposes: App functionality, Account management | The app receives a link to the Google photo and shows the photo on the dashboard. It never reads or uploads a photo of its own. "Photos" would also pass review; no Google page names profile pictures (**unverified**) |
 | Device or other IDs | Not collected | Firebase's Play data disclosure for Authentication lists IP address and user agent, not device IDs. IP address has no data type unless it is used for location |
-| Financial info, Messages, App activity (including installed apps), App info and performance, Location, Photos and videos, Contacts | Not collected | Transactions, notification and SMS text, and the list of apps seen stay on the phone. CSV export, diagnostics and feedback email happen only when the user chooses. Google's Data safety help does not count user-initiated transfers the user expects as sharing. It does not mention `mailto:` links (**unverified**) |
+| Financial info, Messages, App activity (including installed apps), App info and performance, Location, Photos and videos, Contacts | Not collected | Data stays on the phone. Export, diagnostics and feedback email are handed by the user to another app; the app itself transmits nothing ("Collect" means transmitting data from your app off the device). Whether a `mailto:` email counts is not addressed (**unverified**) |
 
-These answers change if `lib/firebase.ts` turns out to start Analytics, App Check or Performance, or if the dev-client libraries in the release build send telemetry (see "Before production"). Then add App info and performance, and Device or other IDs (**unverified** until you check).
+These answers change if `lib/firebase.ts` turns out to start Analytics, App Check or Performance, or if the dev-client libraries in the release build send telemetry (see step 6 of "First release on Play"). Then add App info and performance, and Device or other IDs (**unverified** until you check).
 
 3. Account deletion URL: `https://quietshelf-a100c.firebaseapp.com/delete-account`. Assume this applies to closed tests too (**unverified**).
 4. App access: choose that all functionality is available without special access. Add a note that Google sign-in is optional, and that Capture needs Android notification access and Indian rupee payment notifications.
@@ -109,7 +111,7 @@ Play Console → Home → Create app.
 
 ### 3. App content forms
 
-Find these under Policy → App content, or in the dashboard's "Set up your app" list.
+Find these under Policy and programs → App content (or search "App content"; **unverified**), or in the dashboard's "Set up your app" list.
 
 | Form | Answer | Why |
 |---|---|---|
@@ -130,7 +132,7 @@ Notification access needs no permission declaration form: it is not on Play's li
 
 ### 4. Store listing
 
-- Grow → Store presence → Main store listing. Paste the text and upload the graphics from [store-listing.md](store-listing.md).
+- Grow users → Store presence → Store listings. Paste the text and upload the graphics from [store-listing.md](store-listing.md).
 - Store settings: category Finance; add tags; contact email `sibi.sibichandru@gmail.com` (required, shown publicly); website `https://quietshelf-a100c.firebaseapp.com`. Leave the phone number empty unless you want it public.
 
 ### 5. Closed testing track and testers
@@ -143,15 +145,16 @@ Testing → Closed testing. Use the track Play created, or create one.
 
 ### 6. Build and upload the bundle
 
+- Before the first build, keep `expo-dev-client` out of the production build (or confirm in Play Console that no SDK data collection is reported). ML Kit, which it brings in, sends device information and per-installation identifiers to Google "for diagnostics and usage analytics", and that would contradict the privacy policy and the Data safety answers from the first closed-test release.
 - Build: `eas build -p android --profile production` (you run this; agents don't). It makes an AAB. EAS raises the version code by itself.
 - Decide the version name first: keep `1.7.0` (it matches the version testers already saw in Settings and feedback emails) or reset to `1.0.0` for the new listing. Play has no rule; it is your choice.
-- Closed testing → Create new release. Accept Play App Signing with a Google-generated key; new apps are enrolled automatically.
-- Upload the AAB (or run `eas submit -p android`). Paste the release notes from [store-listing.md](store-listing.md).
+- Closed testing → Create new release. Play App Signing is automatic for new apps (hybrid signing, Google-generated keys); there is nothing to accept.
+- Upload the AAB in Play Console. `eas submit` also works but needs a Google service-account key and sends the first release to the internal testing track unless you set the track. Paste the release notes from [store-listing.md](store-listing.md).
 - Save, review the warnings, and start the rollout to closed testing. If Play shows "Send changes for review" on the Publishing overview page, press it. A new app's first review can take several days (**unverified**).
 
 ### 7. Add Play's signing key to Firebase
 
-Release → Setup → App integrity → App signing. Copy the SHA-1 and SHA-256 of the **App signing key** and add them in Firebase (steps 4 and 5 of "What you need to do in Firebase"). No rebuild is needed. Without this, testers see "Google sign-in isn't set up for this build yet" (`DEVELOPER_ERROR`, code 10).
+Open the Play app signing page (type "Play app signing" in Play Console's search box). New apps use hybrid signing with Google-generated keys, which lists fingerprints for three keys under App signing key. Copy the SHA-1 and SHA-256 of every key listed and add each in Firebase (steps 4 and 5 of "What you need to do in Firebase"). No rebuild is needed. Without them, testers see "Google sign-in isn't set up for this build yet" (DEVELOPER_ERROR, code 10).
 
 ### 8. Testers opt in
 
@@ -177,9 +180,6 @@ Release → Setup → App integrity → App signing. Copy the SHA-1 and SHA-256 
 ## Before production (not needed for the closed test)
 
 - **Google sign-in button.** Use Google's current button artwork (current "G" logo and Google's font), because Google's branding rules forbid an outdated "G" and review can reject it.
-- **Capture wording for Amazon and Truecaller.** Make sure the consent text and Capture screen say the Amazon entry is the Amazon shopping app and that Truecaller is an SMS app that also posts call notifications, because the disclosure must match what is read (check whether this was already fixed).
-- **Error logging.** Make the three store-loading error logs print only the error's name, because release builds still write logs to the phone's system log and a message could quote stored data.
-- **Dev-client libraries in the release build.** Keep `expo-dev-client` out of production builds, or confirm in Play Console that no SDK data collection is reported, because its barcode library may send usage data and that would break the "no analytics" statement and the Data safety answers.
 - **Phone-to-phone copying.** The privacy policy now says some phones copy app data to a new phone during setup; block it with `dataExtractionRules` only if you would rather it never happens.
 - **Decide whether sign-in ships.** Sign-in has no feature behind it yet (no sync, no backup), and Play asks apps to collect only what they need; turning it off removes the Data safety rows and the account-deletion duty.
 - **SMS capture.** Keep it off by default and described plainly, because Play could read SMS-app notification capture as a way around its SMS policy; remove the switch if review objects.
@@ -191,4 +191,4 @@ Release → Setup → App integrity → App signing. Copy the SHA-1 and SHA-256 
 - [ ] Redeploy the hosted pages (`npx firebase-tools deploy --only hosting`) after any edit to the privacy policy or deletion page. The in-app links point at the hosted pages.
 - [ ] Open `lib/firebase.ts` yourself and confirm it only calls `initializeApp` and `initializeAuth` or `getAuth`, with no Analytics, App Check, Performance, Firestore or Remote Config. The privacy policy and Data safety answers assume this.
 - [ ] Confirm the free plan's 3,000 daily active user cap is acceptable (**unverified**).
-- [ ] Add the Play app signing fingerprints to Firebase.
+- [ ] Add every Play app signing fingerprint (all keys listed) to Firebase.

@@ -8,7 +8,7 @@ Tuckaway is an expense tracker app published on Google Play by Quiet Shelf ("the
 2. Scroll to the bottom of Settings and tap Delete account. Tap Delete account again to confirm.
 3. You may be asked to choose your Google account again to confirm it's you.
 
-The account is deleted immediately and you see "Account deleted". Tuckaway's access to your Google account is removed at the same time.
+The account is deleted immediately and you see "Account deleted". Tuckaway also asks Google to remove its access to your Google account; you can check this at https://myaccount.google.com/connections
 
 ## Option 2: without the app
 
@@ -24,7 +24,7 @@ Your transactions, budgets, categories and settings. They exist only on your pho
 
 ## What is kept
 
-The developer keeps nothing from your account after deletion. Google may keep its own security logs for a limited period under its policy: https://firebase.google.com/support/privacy
+The developer keeps nothing from your account after deletion, apart from any emails you sent (see below). Google removes the account from Firebase's backups within 180 days and keeps logged IP addresses for a few weeks for security: https://firebase.google.com/support/privacy
 
 If you have emailed the developer, those emails are not deleted automatically. Ask in your email and they will be deleted within 30 days.
 

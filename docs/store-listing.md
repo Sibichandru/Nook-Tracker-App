@@ -1,6 +1,6 @@
 # Tuckaway: Play Store listing draft
 
-For the developer. Paste these into Play Console → Grow → Store presence → Main store listing. Every claim below is something the app does today. If the app changes, change this text with it. Items marked **unverified** could not be confirmed from documentation.
+For the developer. Paste these into Play Console → Grow users → Store presence → Store listings. Every claim below is something the app does today. If the app changes, change this text with it. Items marked **unverified** could not be confirmed from documentation.
 
 Play's limits: app name 30 characters, short description 80, full description 4,000. Release notes are limited to 500 characters per language (**unverified**).
 
@@ -35,10 +35,10 @@ Recurring payments
 Add rent, subscriptions and other regular payments once: daily, weekly or monthly. Tuckaway adds each payment to your list when it falls due.
 
 Reports and search
-See your spending by category for any period from the last 7 days to the last 12 months, and how it changed over the last six months. Search and filter all your transactions.
+See your spending by category for the last 7 days, 30 days, or 3, 6 or 12 months, and how it changed over the last six months. Search and filter all your transactions.
 
 Optional: capture payments from notifications
-Tuckaway can read the notifications your UPI, banking and card apps post after a payment, pick out the rupee amount, and put the payment on a "to review" list. Nothing counts in your totals until you confirm it, and you can edit or remove anything it finds.
+Tuckaway can read the notifications from your UPI, banking and card apps, pick out payments in rupees, and put them on a "to review" list. Nothing counts in your totals until you confirm it, and you can edit or remove anything it finds.
 • Capture is off until you turn it on in Settings and agree.
 • It needs Android's notification access, which you grant yourself in Android settings.
 • It reads notifications only from the apps on its list and any apps you add. Notifications without a rupee amount are dropped straight away.
@@ -60,7 +60,7 @@ Light and dark themes, a choice of accent colours, your own categories, and a co
 
 2,417 characters (limit 4,000).
 
-What it deliberately does not say: no sync, backup, "insights" or "automatic" logging, and no bank or app brand names. "No analytics" holds only once you have checked `lib/firebase.ts` and the dev-client question in the checklist's "Before production" list; drop that line if either check fails.
+What it deliberately does not say: no sync, backup, "insights" or "automatic" logging, and no bank or app brand names. "No analytics" holds only once you have checked `lib/firebase.ts` and the dev-client step (step 6 of the checklist's "First release on Play"); drop that line if either check fails.
 
 ## What's new (first release)
 
@@ -92,13 +92,13 @@ First release on Google Play. Add transactions, set monthly budgets, track recur
 |---|---|---|
 | App icon | 512 × 512 px, 32-bit PNG with alpha, up to 1,024 KB | Use the launcher icon's artwork, as a full square. Play rounds the corners itself (**unverified**). The brand mark is still the "N" from the old name; decide before production |
 | Feature graphic | 1024 × 500 px, JPEG or 24-bit PNG, no alpha | Suggested: the brand teal `#0F9D8C` background, the icon, "Tuckaway" and one line such as "Your spending, on your phone." Keep text away from the edges |
-| Phone screenshots | 2 to 8, PNG or JPEG, 9:16 portrait, each side 320–3,840 px, long side at most 2.3 × the short side | Take them on the phone at its own resolution. At least four, 1,080 px or wider, may be needed for Play to feature the app (**unverified**) |
+| Phone screenshots | 2 to 8, PNG or JPEG, 9:16 portrait, each side 320–3,840 px, long side at most 2.3 × the short side | Take them on the phone at its own resolution. At least four, 1,080 px or wider, may be needed for Play to feature the app |
 
 Screenshot rules:
 
 - Use made-up sample data only: no real names, bank names, account numbers or notification text. Add sample transactions by hand, or import a sample CSV through Settings → Import from CSV.
 - Show the real app. Don't show features it doesn't have.
-- Play has no caption field. To add a caption, draw it on the image above the screenshot, or leave it out.
+- Play has no caption field, but asks for alt text (up to 140 characters) with each screenshot: use the captions below. If you draw a tagline on the image, keep it under 20% of the image.
 
 Suggested six screenshots, in this order:
 
