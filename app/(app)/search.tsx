@@ -26,6 +26,9 @@ import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Category, Expense } from '@/lib/types';
 
+// Must match `LIMIT 200` in the search query in lib/db/repositories/expenses.ts.
+const SEARCH_LIMIT = 200;
+
 export default function SearchScreen() {
   const { palette } = useTheme();
   const styles = makeStyles(palette);
@@ -36,6 +39,7 @@ export default function SearchScreen() {
   const [matches, setMatches] = useState<Expense[]>([]);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
 
   const categories = useStore((s) => s.categories);
   const density = useStore((s) => s.settings.density);
@@ -98,7 +102,7 @@ export default function SearchScreen() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, retry]);
 
   const groups = useMemo(() => groupByDate(results), [results]);
 
@@ -188,12 +192,22 @@ export default function SearchScreen() {
             palette={palette}
           />
         ) : error ? (
-          <EmptyState
-            icon="close"
-            title="Search failed"
-            hint={error}
-            palette={palette}
-          />
+          <View>
+            <EmptyState
+              icon="close"
+              title="Search failed"
+              hint="Please try again."
+              palette={palette}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Try again"
+              onPress={() => setRetry((n) => n + 1)}
+              style={styles.retryBtn}
+            >
+              <Text style={styles.retryText}>Try again</Text>
+            </Pressable>
+          </View>
         ) : noResults ? (
           <EmptyState
             icon="close"
@@ -236,9 +250,9 @@ export default function SearchScreen() {
                 </Card>
               );
             })}
-            {!searching && results.length >= 200 ? (
+            {!searching && matches.length >= SEARCH_LIMIT ? (
               <Text style={styles.resultsCount}>
-                Showing the first 200 transactions.
+                Showing the first {SEARCH_LIMIT} transactions.
               </Text>
             ) : null}
             {searching ? (
@@ -342,6 +356,19 @@ function makeStyles(palette: Palette) {
       margin: -14,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    retryBtn: {
+      minHeight: 48,
+      minWidth: 48,
+      alignSelf: 'center',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 16,
+    },
+    retryText: {
+      fontFamily: 'Inter_600SemiBold',
+      fontSize: 14,
+      color: palette.ink,
     },
     input: {
       flex: 1,
