@@ -16,8 +16,9 @@ OUT = os.path.join(ROOT, "site")
 HOME = """# Tuckaway
 
 Tuckaway is an expense tracker for Android, made by Quiet Shelf. It keeps your
-expenses on your phone. It can log expenses from your payment and banking
-notifications if you turn that on, and signing in with Google is optional.
+transactions on your phone. If you turn it on, it can find payments in your
+UPI, banking and card notifications and list them for you to review. Signing
+in with Google is optional.
 
 - [Privacy policy](/privacy-policy)
 - [Delete your account](/delete-account)

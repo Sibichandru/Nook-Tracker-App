@@ -4,11 +4,11 @@ Tuckaway is an expense tracker app published on Google Play by Quiet Shelf ("the
 
 ## Option 1: in the app
 
-1. Open Tuckaway and go to Settings.
-2. Tap Delete account and confirm.
-3. You may be asked to sign in with Google again to confirm.
+1. Open Tuckaway and go to Settings (the gear icon at the top of the main screen). If the card at the top of Settings says "Not signed in", tap Sign in, then Sign in with Google, and choose the same Google account you used before.
+2. Scroll to the bottom of Settings and tap Delete account. Tap Delete account again to confirm.
+3. You may be asked to choose your Google account again to confirm it's you.
 
-The account is deleted immediately.
+The account is deleted immediately and you see "Account deleted". Tuckaway's access to your Google account is removed at the same time.
 
 ## Option 2: without the app
 
@@ -20,12 +20,14 @@ The account record held by Firebase Authentication: account ID, name, email addr
 
 ## What is not stored on any server
 
-Your expenses, budgets, categories and settings. They exist only on your phone. Uninstall the app or clear its storage to remove them.
+Your transactions, budgets, categories and settings. They exist only on your phone, and deleting your account does not remove them. To remove them, uninstall Tuckaway or clear its storage in Android settings.
 
 ## What is kept
 
-The developer keeps nothing after deletion. Google may keep its own security logs for a limited period under its policy: https://firebase.google.com/support/privacy
+The developer keeps nothing from your account after deletion. Google may keep its own security logs for a limited period under its policy: https://firebase.google.com/support/privacy
 
-You can also remove Tuckaway's access from your Google account at https://myaccount.google.com/connections
+If you have emailed the developer, those emails are not deleted automatically. Ask in your email and they will be deleted within 30 days.
+
+You can also check or remove Tuckaway's access to your Google account at https://myaccount.google.com/connections
 
 See the [privacy policy](privacy-policy.md).
