@@ -52,7 +52,7 @@ The Capture screen has a "Share diagnostics" button. It creates a text report th
 - for notifications Tuckaway could not use, the app and the reason;
 - a log of which apps posted notifications while Capture was on (so it can show which other apps are on your phone), when, and whether each was captured or skipped.
 
-It contains no notification text, amounts or transactions. The report is created only when you tap "Share diagnostics", and it goes only where you send it using your phone's share menu. A temporary copy of the report is kept in Tuckaway's private storage and removed the next time you export or share a report, or the next time Tuckaway starts. The log it is built from stays on your phone. When it grows past 64 KB, it is cleared and starts again.
+It contains no notification text, amounts or transactions. The report is created only when you tap "Share diagnostics", and it goes only where you send it using your phone's share menu. A temporary copy of the report is kept in Tuckaway's private storage and removed the next time you share a report or the next time Tuckaway starts. The log it is built from stays on your phone. When it grows past 64 KB, it is cleared and starts again.
 
 ## Exporting and importing
 
