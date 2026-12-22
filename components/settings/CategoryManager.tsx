@@ -97,8 +97,8 @@ function makeStyles(palette: Palette) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
+      minHeight: 50, // 48 button + 2 border, so every row matches
+      paddingLeft: 12,
       borderRadius: 12,
       backgroundColor: palette.surface,
       borderWidth: 1,
@@ -114,6 +114,7 @@ function makeStyles(palette: Palette) {
       fontFamily: 'Inter_400Regular',
       fontSize: 11,
       color: palette.inkSoft,
+      marginRight: 12,
     },
     deleteBtn: {
       width: 48,

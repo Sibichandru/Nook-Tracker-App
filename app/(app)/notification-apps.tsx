@@ -272,6 +272,7 @@ export default function NotificationAppsScreen() {
 
         {message ? <Text style={styles.message}>{message}</Text> : null}
 
+        <View style={styles.section}>
         <SectionTitle>Other apps — tap to add</SectionTitle>
         {addable.length > 0 ? (
           <View style={styles.list}>
@@ -294,9 +295,10 @@ export default function NotificationAppsScreen() {
             then come back.
           </Text>
         )}
+        </View>
 
         {userPackages.length > 0 ? (
-          <>
+          <View style={styles.section}>
             <SectionTitle>Apps you added</SectionTitle>
             <View style={styles.list}>
               {userPackages.map((pkg) => (
@@ -311,9 +313,10 @@ export default function NotificationAppsScreen() {
                 />
               ))}
             </View>
-          </>
+          </View>
         ) : null}
 
+        <View style={styles.section}>
         <SectionTitle>Supported apps</SectionTitle>
         <Text style={styles.hint}>
           {BUILT_IN_NAMES}. SMS is a separate switch in Settings.
@@ -322,6 +325,7 @@ export default function NotificationAppsScreen() {
           Don’t see your bank? Make a payment with its app, then come back and
           add it under Other apps.
         </Text>
+        </View>
 
         <Button
           label="Share diagnostics"
@@ -389,6 +393,7 @@ function makeStyles(palette: Palette) {
       fontSize: 12,
       color: palette.inkMuted,
     },
+    section: { gap: THEME.space.sm + 2 },
     hint: {
       fontFamily: 'Inter_400Regular',
       fontSize: 13,
