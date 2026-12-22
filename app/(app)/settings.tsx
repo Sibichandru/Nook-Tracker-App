@@ -3,6 +3,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { type ReactNode } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Linking,
   Pressable,
@@ -13,7 +14,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ACCOUNT_DELETION_URL, PRIVACY_POLICY_URL } from '@/constants/links';
+import {
+  ACCOUNT_DELETION_URL,
+  PRIVACY_POLICY_URL,
+  SUPPORT_EMAIL,
+} from '@/constants/links';
 import { NOTIFICATION_SETUP_DISMISS_KEY } from '@/components/dashboard/NotificationAccessSetup';
 import { AccentSwatchRow } from '@/components/settings/AccentSwatchRow';
 import { CategoryManager } from '@/components/settings/CategoryManager';
@@ -49,6 +54,9 @@ import {
 import type { Density, Settings } from '@/lib/types';
 import { useBusy } from '@/lib/useBusy';
 
+const plural = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
+
 export default function SettingsScreen() {
   const { palette, scheme, accentKey, setScheme, setAccent } = useTheme();
   const styles = makeStyles(palette);
@@ -59,6 +67,14 @@ export default function SettingsScreen() {
 
   const importExpenses = useStore((s) => s.importExpenses);
   const [deleting, runBusy] = useBusy();
+  const [importing, runImport] = useBusy();
+
+  const showSaveError = () =>
+    Alert.alert('Could not save', 'That change was not saved. Please try again.');
+
+  const saveSettings = (patch: Partial<Settings>) => {
+    updateSettings(patch).catch(showSaveError);
+  };
 
   const handleExport = async () => {
     try {
@@ -69,67 +85,81 @@ export default function SettingsScreen() {
       const exportable = useStore
         .getState()
         .expenses.filter((e) => e.status === 'confirmed');
+      if (exportable.length === 0) {
+        Alert.alert('Nothing to export yet', 'Add a transaction first.');
+        return;
+      }
       await exportAndShareExpenses(exportable, categoriesById);
-    } catch (e) {
-      Alert.alert(
-        'Could not export',
-        e instanceof Error ? e.message : 'Unknown error',
-      );
+    } catch {
+      Alert.alert('Could not export', 'Something went wrong. Please try again.');
     }
   };
 
-  const handleImport = async () => {
+  const importFlow = async () => {
     let picked;
     try {
       picked = await pickAndParseCSV(categories);
-    } catch (e) {
+    } catch {
       Alert.alert(
         'Could not read file',
-        e instanceof Error ? e.message : 'Unknown error',
+        'Choose a CSV file exported from Tuckaway.',
       );
       return;
     }
     if (picked.kind === 'cancelled') return;
     const { result, filename } = picked;
+    const skippedCount = result.invalid.length;
     if (result.valid.length === 0) {
       Alert.alert(
         'Nothing to import',
-        `No usable rows found in ${filename}. ${result.invalid.length} row(s) were rejected.`,
+        `No usable transactions found in ${filename}. Use a file exported from Tuckaway.`,
       );
       return;
     }
-    const sampleErrors = result.invalid
-      .slice(0, 3)
-      .map((e) => `  · row ${e.row}: ${e.reason}`)
-      .join('\n');
-    const errSummary = result.invalid.length
-      ? `\n\nSkipping ${result.invalid.length} invalid row(s):\n${sampleErrors}${
-          result.invalid.length > 3 ? '\n  · …' : ''
-        }`
+    const skipped = skippedCount
+      ? `\n\n${plural(skippedCount, 'row is', 'rows are')} unreadable and will be skipped (${
+          skippedCount === 1 ? 'row' : 'rows'
+        } ${result.invalid
+          .slice(0, 3)
+          .map((e) => e.row)
+          .join(', ')}${skippedCount > 3 ? ' and others' : ''}).`
       : '';
-    Alert.alert(
-      'Import preview',
-      `Found ${result.valid.length} transaction(s) in ${filename}.${errSummary}\n\nImport them now? Existing rows are kept.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Import',
-          onPress: async () => {
-            try {
-              const { added, skipped } = await importExpenses(result.valid);
-              Alert.alert(
-                'Imported',
-                `${added} added, ${skipped} already in Tuckaway.`,
-              );
-            } catch (e) {
-              Alert.alert(
-                'Import failed',
-                e instanceof Error ? e.message : 'Unknown error',
-              );
-            }
-          },
-        },
-      ],
+    const confirmed = await new Promise<boolean>((resolve) => {
+      Alert.alert(
+        'Import preview',
+        `Found ${plural(result.valid.length, 'transaction', 'transactions')} in ${filename}.${skipped}\n\nUse a file exported from Tuckaway. Import them now? Existing transactions are kept.`,
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Import', onPress: () => resolve(true) },
+        ],
+        { onDismiss: () => resolve(false) },
+      );
+    });
+    if (!confirmed) return;
+    try {
+      const { added, skipped: dupes } = await importExpenses(result.valid);
+      Alert.alert('Imported', `${added} added, ${dupes} already in Tuckaway.`);
+    } catch {
+      Alert.alert(
+        'Import failed',
+        'Some transactions may not have been added. Please try again.',
+      );
+    }
+  };
+
+  const handleImport = () => {
+    void runImport(importFlow);
+  };
+
+  const handleFeedback = () => {
+    const subject = encodeURIComponent('Tuckaway feedback');
+    const body = encodeURIComponent(
+      `\n\nTuckaway v${Constants.expoConfig?.version ?? ''}`,
+    );
+    Linking.openURL(
+      `mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`,
+    ).catch(() =>
+      Alert.alert('No mail app found', `You can email us at ${SUPPORT_EMAIL}.`),
     );
   };
 
@@ -179,16 +209,16 @@ export default function SettingsScreen() {
 
   const handleSetScheme = (s: Scheme) => {
     setScheme(s);
-    void updateSettings({ themeScheme: s });
+    saveSettings({ themeScheme: s });
   };
 
   const handleSetAccent = (a: AccentKey) => {
     setAccent(a);
-    void updateSettings({ accent: a });
+    saveSettings({ accent: a });
   };
 
   const handleSetDensity = (d: Density) => {
-    void updateSettings({ density: d });
+    saveSettings({ density: d });
   };
 
   /**
@@ -199,8 +229,8 @@ export default function SettingsScreen() {
    */
   const handleTogglePendingReminder = (next: boolean) => {
     if (!next) {
-      void updateSettings({ pendingReminderEnabled: false });
-      void cancelPendingReminder();
+      saveSettings({ pendingReminderEnabled: false });
+      cancelPendingReminder().catch(() => {});
       return;
     }
     void (async () => {
@@ -214,7 +244,7 @@ export default function SettingsScreen() {
       }
       await ensureReminderChannel();
       await updateSettings({ pendingReminderEnabled: true });
-    })();
+    })().catch(showSaveError);
   };
 
   /**
@@ -244,10 +274,10 @@ export default function SettingsScreen() {
         throw e;
       }
       if (patch.notificationCaptureEnabled === false) await clearCaptureFiles();
-    } catch (e) {
+    } catch {
       Alert.alert(
         'Could not update capture settings',
-        e instanceof Error ? e.message : 'Unknown error',
+        'Please try again.',
       );
     }
   };
@@ -344,18 +374,12 @@ export default function SettingsScreen() {
           <Row label="Density" palette={palette}>
             <SegmentedControl
               options={[
-                { value: 'compact', label: 'Compact' },
-                { value: 'dense', label: 'Dense' },
+                { value: 'compact', label: 'Comfortable' },
+                { value: 'dense', label: 'Compact' },
               ]}
               value={settings.density}
               onChange={handleSetDensity}
             />
-          </Row>
-        </Section>
-
-        <Section title="Format" palette={palette}>
-          <Row label="Currency" palette={palette}>
-            <Text style={styles.currency}>₹ Indian Rupee</Text>
           </Row>
         </Section>
 
@@ -364,9 +388,8 @@ export default function SettingsScreen() {
             <View style={styles.toggleLabelWrap}>
               <Text style={styles.toggleLabel}>Capture from notifications</Text>
               <Text style={styles.toggleHint}>
-                Auto-log expenses from bank and UPI notifications. You&rsquo;ll
-                be guided to grant Android&rsquo;s Notification Access on the
-                dashboard.
+                Finds bank and UPI transactions in your notifications and holds
+                them for you to review.
               </Text>
             </View>
             <Toggle
@@ -394,11 +417,16 @@ export default function SettingsScreen() {
           {settings.notificationCaptureEnabled ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Manage apps captured from notifications"
+              accessibilityLabel="Capture. Choose which apps are captured and check that it works."
               onPress={() => router.push('/notification-apps' as never)}
               style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
             >
-              <Text style={styles.navLabel}>Manage captured apps</Text>
+              <View style={styles.toggleLabelWrap}>
+                <Text style={styles.navLabel}>Capture</Text>
+                <Text style={styles.toggleHint}>
+                  Choose which apps are captured and check that it works.
+                </Text>
+              </View>
               <PIcon
                 name="chevron"
                 size={16}
@@ -408,7 +436,7 @@ export default function SettingsScreen() {
             </Pressable>
           ) : null}
 
-          <View style={styles.toggleRowSpaced}>
+          <View style={styles.toggleRow}>
             <View style={styles.toggleLabelWrap}>
               <Text style={styles.toggleLabel}>Remind me to review</Text>
               <Text style={styles.toggleHint}>
@@ -449,16 +477,24 @@ export default function SettingsScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Import expenses from CSV"
+                accessibilityState={{ busy: importing }}
+                disabled={importing}
                 onPress={handleImport}
                 style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
               >
-                <Text style={styles.navLabel}>Import from CSV</Text>
-                <PIcon
-                  name="chevron"
-                  size={16}
-                  color={palette.inkSoft}
-                  strokeWidth={2}
-                />
+                <Text style={styles.navLabel}>
+                  {importing ? 'Importing…' : 'Import from CSV'}
+                </Text>
+                {importing ? (
+                  <ActivityIndicator size="small" color={palette.inkSoft} />
+                ) : (
+                  <PIcon
+                    name="chevron"
+                    size={16}
+                    color={palette.inkSoft}
+                    strokeWidth={2}
+                  />
+                )}
               </Pressable>
             ) : null}
           </Section>
@@ -586,6 +622,20 @@ export default function SettingsScreen() {
             style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
           >
             <Text style={styles.navLabel}>Privacy policy</Text>
+            <PIcon
+              name="chevron"
+              size={16}
+              color={palette.inkSoft}
+              strokeWidth={2}
+            />
+          </Pressable>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Send feedback"
+            onPress={handleFeedback}
+            style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
+          >
+            <Text style={styles.navLabel}>Send feedback</Text>
             <PIcon
               name="chevron"
               size={16}
@@ -741,11 +791,6 @@ function makeStyles(palette: Palette) {
       color: palette.inkMuted,
       marginTop: 2,
     },
-    currency: {
-      fontFamily: 'Inter_500Medium',
-      fontSize: 14,
-      color: palette.ink,
-    },
     signOutWrap: {
       marginTop: 8,
       gap: 10,
@@ -776,13 +821,6 @@ function makeStyles(palette: Palette) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-    },
-    // Sibling toggle rows have no inherent spacing between them.
-    toggleRowSpaced: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      marginTop: 18,
     },
     toggleLabelWrap: {
       flex: 1,

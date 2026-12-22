@@ -32,7 +32,14 @@ export function CategoryManager() {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => deleteCategory(id),
+          onPress: () => {
+            deleteCategory(id).catch(() =>
+              Alert.alert(
+                'Could not delete category',
+                'Please try again.',
+              ),
+            );
+          },
         },
       ],
     );
