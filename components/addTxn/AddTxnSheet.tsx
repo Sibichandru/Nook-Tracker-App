@@ -2,12 +2,14 @@ import {
   BottomSheetBackdrop,
   type BottomSheetBackdropProps,
   BottomSheetModal,
-  BottomSheetView,
+  BottomSheetScrollView,
+  type BottomSheetScrollViewMethods,
 } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
 import {
   forwardRef,
   useCallback,
+  useEffect,
   useImperativeHandle,
   useMemo,
   useReducer,
@@ -15,7 +17,6 @@ import {
 } from 'react';
 import {
   Alert,
-  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -23,8 +24,9 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
-import { PIcon } from '@/components/ui/PIcon';
+import { SHEET_MAX_HEIGHT_RATIO, SheetHeader } from '@/components/ui/SheetHeader';
 import { StepDots } from '@/components/ui/StepDots';
+import { THEME } from '@/constants/theme';
 import {
   validateForSave,
   validateStep,
@@ -65,6 +67,7 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
     const { palette } = useTheme();
     const styles = makeStyles(palette);
     const sheetRef = useRef<BottomSheetModal>(null);
+    const scrollRef = useRef<BottomSheetScrollViewMethods>(null);
     const { height: windowHeight } = useWindowDimensions();
     const [state, dispatch] = useReducer(sheetReducer, initialSheetState);
     const addExpense = useStore((s) => s.addExpense);
@@ -94,6 +97,11 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
     );
 
     const handleClose = useCallback(() => sheetRef.current?.dismiss(), []);
+
+    // Each step starts at its top: Continue may be tapped from a scrolled view.
+    useEffect(() => {
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }, [state.step]);
 
     const handleSave = async () => {
       const errors = validateForSave(state.draft);
@@ -225,7 +233,10 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
     // changes per step (small for Amount, larger for Details). maxDynamicContentSize
     // caps very tall content (e.g. Details with keyboard open) so the sheet
     // doesn't push past the screen — BottomSheetScrollView handles overflow.
-    const maxSheetHeight = useMemo(() => windowHeight * 0.92, [windowHeight]);
+    const maxSheetHeight = useMemo(
+      () => windowHeight * SHEET_MAX_HEIGHT_RATIO,
+      [windowHeight],
+    );
 
     return (
       <BottomSheetModal
@@ -238,27 +249,31 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
         keyboardBehavior="interactive"
         keyboardBlurBehavior="restore"
       >
-        <BottomSheetView style={styles.container}>
-          <View style={styles.header}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={state.step > 0 ? 'Back' : 'Close'}
-              onPress={handleBack}
-              style={styles.iconButton}
-              hitSlop={8}
-            >
-              <PIcon
-                name={state.step > 0 ? 'back' : 'close'}
-                size={20}
-                color={palette.ink}
-                strokeWidth={2}
-              />
-            </Pressable>
-            <Text style={styles.title} numberOfLines={1}>
-              {MODE_TITLES[state.mode]} · {STEP_TITLES[state.step]}
-            </Text>
-            <Text style={styles.counter} maxFontSizeMultiplier={1.3}>{state.step + 1}/3</Text>
-          </View>
+        {/* Scrolls when a step is taller than the sheet's max height (short
+            phones, keyboard open). "handled" lets a button tap through while
+            the keyboard is up instead of only closing the keyboard. */}
+        <BottomSheetScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* The step name sits with the counter: next to the 22px title it
+              would be cut off on most phones. */}
+          <SheetHeader
+            title={MODE_TITLES[state.mode]}
+            onClose={handleBack}
+            closeIcon={state.step > 0 ? 'back' : 'close'}
+            right={
+              <Text
+                style={styles.counter}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
+                accessibilityLabel={`${STEP_TITLES[state.step]}, step ${state.step + 1} of 3`}
+              >
+                {STEP_TITLES[state.step]} · {state.step + 1}/3
+              </Text>
+            }
+          />
 
           <View style={styles.dotsWrap}>
             <StepDots total={3} current={state.step} />
@@ -320,7 +335,7 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
               fullWidth
             />
           </View>
-        </BottomSheetView>
+        </BottomSheetScrollView>
       </BottomSheetModal>
     );
   },
@@ -329,34 +344,17 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
 function makeStyles(palette: Palette) {
   return StyleSheet.create({
     container: {
-      // No flex:1 — let height be driven by content so dynamic sizing
-      // measures it correctly. With flex:1 the View would expand to fill
-      // any parent, breaking the content-hugs-sheet behavior.
+      // contentContainerStyle: no flex/flexGrow — dynamic sizing reads the
+      // content's own height; growing to fill would break the content-hugs-
+      // sheet behaviour.
       paddingHorizontal: 18,
       paddingTop: 6,
       paddingBottom: 18,
       gap: 12,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    iconButton: {
-      width: 36,
-      height: 36,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    title: {
-      flexShrink: 1,
-      fontFamily: 'Inter_700Bold',
-      fontSize: 14,
-      color: palette.ink,
-    },
     counter: {
-      fontFamily: 'Inter_400Regular',
-      fontSize: 12,
+      fontFamily: THEME.font.body,
+      fontSize: THEME.fontSize.sm,
       color: palette.inkMuted,
       minWidth: 36,
       textAlign: 'right',

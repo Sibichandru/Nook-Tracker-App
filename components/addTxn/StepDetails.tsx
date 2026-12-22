@@ -3,11 +3,13 @@ import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { toISODate } from '@/lib/domain/dates';
+import { TextField } from '@/components/ui/TextField';
+import { fmtDate, fmtDay, fmtTime, toISODate } from '@/lib/domain/dates';
 import type { TransactionDraft } from '@/lib/domain/transactionDraft';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { PaymentMethod } from '@/lib/types';
@@ -23,24 +25,11 @@ type StepDetailsProps = {
   deleteLabel?: string;
 };
 
-const TIME = new Intl.DateTimeFormat('en-IN', {
-  hour: 'numeric',
-  minute: '2-digit',
-  hour12: true,
-});
-const SHORT_DATE = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
-
+// Same formatters as the lists: "Today, 2:05 pm", "Wed, 22 Apr, 2:05 pm";
+// another year adds it: "22 Dec 2025, 2:05 pm".
 const formatDateTime = (date: string, time: string): string => {
-  const d = new Date(`${date}T${time}:00`);
-  const today = new Date();
-  const isSameDay = d.toDateString() === today.toDateString();
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-  const isYesterday = d.toDateString() === yesterday.toDateString();
-  const timeStr = TIME.format(d);
-  if (isSameDay) return `Today, ${timeStr}`;
-  if (isYesterday) return `Yesterday, ${timeStr}`;
-  return `${SHORT_DATE.format(d)}, ${timeStr}`;
+  const thisYear = date.startsWith(`${new Date().getFullYear()}-`);
+  return `${thisYear ? fmtDay(date) : fmtDate(date)}, ${fmtTime(time)}`;
 };
 
 export function StepDetails({
@@ -78,16 +67,12 @@ export function StepDetails({
 
   return (
     <View style={styles.container}>
-      <View style={styles.fieldGroup}>
-        <Text style={styles.label}>MERCHANT</Text>
-        <BottomSheetTextInput
-          placeholder="e.g. Swiggy, Uber, Apollo"
-          placeholderTextColor={palette.inkSoft}
-          value={draft.merchant ?? ''}
-          onChangeText={(s) => onPatch({ merchant: s || null })}
-          style={styles.input}
-        />
-      </View>
+      <TextField
+        label="Merchant"
+        placeholder="e.g. Swiggy, Uber, Apollo"
+        value={draft.merchant ?? ''}
+        onChangeText={(s) => onPatch({ merchant: s || null })}
+      />
 
       <Field
         icon="calendar"
@@ -124,31 +109,23 @@ export function StepDetails({
         />
       </View>
 
-      <View style={styles.fieldGroup}>
-        <Text style={styles.label}>NOTE</Text>
-        <BottomSheetTextInput
-          placeholder="Optional note"
-          placeholderTextColor={palette.inkSoft}
-          value={draft.note ?? ''}
-          onChangeText={(s) => onPatch({ note: s || null })}
-          style={[styles.input, styles.multiline]}
-          multiline
-          numberOfLines={3}
-        />
-      </View>
+      <TextField
+        label="Note"
+        placeholder="Optional note"
+        value={draft.note ?? ''}
+        onChangeText={(s) => onPatch({ note: s || null })}
+        style={styles.multiline}
+        multiline
+        numberOfLines={3}
+      />
 
       {onDelete ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={deleteLabel}
+        <Button
+          label={deleteLabel}
+          variant="danger"
+          fullWidth
           onPress={onDelete}
-          style={({ pressed }) => [
-            styles.deleteButton,
-            pressed && styles.deletePressed,
-          ]}
-        >
-          <Text style={styles.deleteText}>{deleteLabel}</Text>
-        </Pressable>
+        />
       ) : null}
 
       {pickerMode === 'date' ? (
@@ -174,8 +151,9 @@ function makeStyles(palette: Palette) {
     container: {
       gap: 12,
     },
+    // Matches TextField's label gap.
     fieldGroup: {
-      gap: 4,
+      gap: 6,
     },
     label: {
       fontFamily: 'Inter_600SemiBold',
@@ -198,22 +176,6 @@ function makeStyles(palette: Palette) {
     multiline: {
       minHeight: 70,
       textAlignVertical: 'top',
-    },
-    deleteButton: {
-      marginTop: 8,
-      paddingVertical: 12,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: palette.negative,
-      alignItems: 'center',
-    },
-    deletePressed: {
-      opacity: 0.7,
-    },
-    deleteText: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 14,
-      color: palette.negative,
     },
   });
 }

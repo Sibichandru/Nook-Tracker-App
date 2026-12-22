@@ -2,8 +2,7 @@ import {
   BottomSheetBackdrop,
   type BottomSheetBackdropProps,
   BottomSheetModal,
-  BottomSheetTextInput,
-  BottomSheetView,
+  BottomSheetScrollView,
 } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
 import {
@@ -25,7 +24,9 @@ import {
 import { Button } from '@/components/ui/Button';
 import { IconCircle } from '@/components/ui/IconCircle';
 import { type PIconName } from '@/components/ui/PIcon';
-import { ACCENTS } from '@/constants/theme';
+import { SHEET_MAX_HEIGHT_RATIO, SheetHeader } from '@/components/ui/SheetHeader';
+import { TextField } from '@/components/ui/TextField';
+import { ACCENTS, CATEGORY_COLORS, withAlpha } from '@/constants/theme';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import { useBusy } from '@/lib/useBusy';
@@ -35,18 +36,20 @@ export type AddCategorySheetRef = {
   close: () => void;
 };
 
-const COLOR_OPTIONS = [
-  ACCENTS.teal.base,
-  ACCENTS.indigo.base,
-  ACCENTS.coral.base,
-  ACCENTS.amber.base,
-  ACCENTS.plum.base,
-  '#E07A5F',
-  '#4E8098',
-  '#9B6BCF',
-  '#3C9D8E',
-  '#D36FA2',
-];
+type AddCategorySheetProps = {
+  /** Called whenever the sheet closes, for any reason (saved, swiped, backdrop). */
+  onDismiss?: () => void;
+};
+
+// What a screen reader says for each of CATEGORY_COLORS.
+const COLOR_NAMES: Record<string, string> = {
+  ...Object.fromEntries(Object.values(ACCENTS).map((a) => [a.base, a.name])),
+  '#E07A5F': 'Terracotta',
+  '#4E8098': 'Steel blue',
+  '#9B6BCF': 'Purple',
+  '#3C9D8E': 'Jade',
+  '#D36FA2': 'Pink',
+};
 
 // Curated subset of PIcon names suitable for categories
 const ICON_OPTIONS: PIconName[] = [
@@ -67,8 +70,8 @@ const ICON_OPTIONS: PIconName[] = [
   'note',
 ];
 
-export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
-  function AddCategorySheet(_props, ref) {
+export const AddCategorySheet = forwardRef<AddCategorySheetRef, AddCategorySheetProps>(
+  function AddCategorySheet({ onDismiss }, ref) {
     const { palette } = useTheme();
     const styles = makeStyles(palette);
     const sheetRef = useRef<BottomSheetModal>(null);
@@ -78,7 +81,7 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
 
     const [name, setName] = useState('');
     const [icon, setIcon] = useState<PIconName>('wallet');
-    const [color, setColor] = useState<string>(COLOR_OPTIONS[0]);
+    const [color, setColor] = useState<string>(CATEGORY_COLORS[0]);
 
     useImperativeHandle(
       ref,
@@ -86,7 +89,7 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
         open: () => {
           setName('');
           setIcon('wallet');
-          setColor(COLOR_OPTIONS[0]);
+          setColor(CATEGORY_COLORS[0]);
           sheetRef.current?.present();
         },
         close: () => sheetRef.current?.dismiss(),
@@ -126,7 +129,10 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
       [],
     );
 
-    const maxSheetHeight = useMemo(() => windowHeight * 0.92, [windowHeight]);
+    const maxSheetHeight = useMemo(
+      () => windowHeight * SHEET_MAX_HEIGHT_RATIO,
+      [windowHeight],
+    );
 
     return (
       <BottomSheetModal
@@ -137,9 +143,15 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
         backgroundStyle={{ backgroundColor: palette.surface }}
         handleIndicatorStyle={{ backgroundColor: palette.borderStrong }}
         keyboardBehavior="interactive"
+        onDismiss={onDismiss}
       >
-        <BottomSheetView style={styles.container}>
-          <Text style={styles.title}>New category</Text>
+        {/* Scrolls when taller than the sheet (short phones, keyboard open).
+            "handled" lets Save be tapped while the keyboard is up. */}
+        <BottomSheetScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+        >
+          <SheetHeader title="New category" />
 
           <View style={styles.body}>
             <View style={styles.preview}>
@@ -148,13 +160,11 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
             </View>
 
             <View style={styles.section}>
-              <Text style={styles.label}>NAME</Text>
-              <BottomSheetTextInput
+              <TextField
+                label="Name"
                 placeholder="e.g. Pets, Gifts, Side hustle"
-                placeholderTextColor={palette.inkSoft}
                 value={name}
                 onChangeText={setName}
-                style={styles.input}
               />
               {taken && name.trim() ? (
                 <Text style={styles.error}>You already have a category with that name.</Text>
@@ -169,12 +179,12 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
                     key={n}
                     accessibilityRole="button"
                     accessibilityState={{ selected: n === icon }}
-                    accessibilityLabel={`Icon ${n}`}
+                    accessibilityLabel={n.charAt(0).toUpperCase() + n.slice(1)}
                     onPress={() => setIcon(n)}
                     style={[
                       styles.iconTile,
                       n === icon && {
-                        backgroundColor: `${color}22`,
+                        backgroundColor: withAlpha(color, 0.13),
                         borderColor: color,
                       },
                     ]}
@@ -188,12 +198,12 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
             <View style={styles.section}>
               <Text style={styles.label}>COLOR</Text>
               <View style={styles.colorGrid}>
-                {COLOR_OPTIONS.map((c) => (
+                {CATEGORY_COLORS.map((c, i) => (
                   <Pressable
                     key={c}
                     accessibilityRole="button"
                     accessibilityState={{ selected: c === color }}
-                    accessibilityLabel={`Color ${c}`}
+                    accessibilityLabel={COLOR_NAMES[c] ?? `Colour ${i + 1}`}
                     onPress={() => setColor(c)}
                     style={[
                       styles.colorSwatch,
@@ -219,7 +229,7 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
               fullWidth
             />
           </View>
-        </BottomSheetView>
+        </BottomSheetScrollView>
       </BottomSheetModal>
     );
   },
@@ -232,13 +242,6 @@ function makeStyles(palette: Palette) {
       paddingTop: 6,
       paddingBottom: 18,
       gap: 12,
-    },
-    title: {
-      fontFamily: 'DMSerifDisplay_400Regular',
-      fontSize: 22,
-      color: palette.ink,
-      letterSpacing: -0.4,
-      paddingHorizontal: 4,
     },
     body: {
       paddingTop: 4,
@@ -263,17 +266,6 @@ function makeStyles(palette: Palette) {
       letterSpacing: 0.5,
       color: palette.inkMuted,
       paddingHorizontal: 4,
-    },
-    input: {
-      backgroundColor: palette.surfaceAlt,
-      borderWidth: 1,
-      borderColor: palette.border,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontFamily: 'Inter_500Medium',
-      fontSize: 14,
-      color: palette.ink,
     },
     error: {
       fontFamily: 'Inter_500Medium',

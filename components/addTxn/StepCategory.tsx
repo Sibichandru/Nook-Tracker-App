@@ -10,6 +10,7 @@ import {
   categoryColor,
   categoryIcon,
 } from '@/components/ui/categoryVisuals';
+import { withAlpha } from '@/constants/theme';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 
@@ -82,7 +83,7 @@ export function StepCategory({
                 {
                   borderColor: selected ? c.color : palette.border,
                   backgroundColor: selected
-                    ? `${c.color}22`
+                    ? withAlpha(c.color, 0.13)
                     : palette.surfaceAlt,
                   borderWidth: selected ? 1.5 : 1,
                 },
@@ -93,7 +94,13 @@ export function StepCategory({
                 color={categoryColor(c)}
                 size={34}
               />
-              <Text style={styles.label} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+              {/* Long names shrink to fit the square tile instead of being cut. */}
+              <Text
+                style={styles.label}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                maxFontSizeMultiplier={1.2}
+              >
                 {c.name}
               </Text>
             </Pressable>
@@ -113,7 +120,13 @@ export function StepCategory({
         <Text style={styles.newButtonText}>+ New category</Text>
       </Pressable>
 
-      <AddCategorySheet ref={newSheetRef} />
+      <AddCategorySheet
+        ref={newSheetRef}
+        // Closed for any reason: a category that shows up later is not ours.
+        onDismiss={() => {
+          knownIds.current = null;
+        }}
+      />
     </View>
   );
 }
