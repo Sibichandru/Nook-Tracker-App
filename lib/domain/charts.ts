@@ -72,7 +72,7 @@ export function monthlyTotalsAsDaily(
   }
   for (const e of expenses) {
     if (e.type !== 'expense') continue;
-    const monthKey = format(startOfMonth(parseISODate(e.date)), 'yyyy-MM-dd');
+    const monthKey = `${e.date.slice(0, 7)}-01`;
     if (buckets.has(monthKey)) {
       buckets.set(monthKey, (buckets.get(monthKey) ?? 0) + e.amount);
     }

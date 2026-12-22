@@ -19,17 +19,19 @@ export const parseISODate = (iso: string): Date => {
   return new Date(y, m - 1, d);
 };
 
+const DAY = new Intl.DateTimeFormat('en-IN', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+});
+
 export function fmtDay(iso: string, today: Date = new Date()): string {
   const d = parseISODate(iso);
   if (iso === toISODate(today)) return 'Today';
   const yest = new Date(today);
   yest.setDate(today.getDate() - 1);
   if (iso === toISODate(yest)) return 'Yesterday';
-  return d.toLocaleDateString('en-IN', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
+  return DAY.format(d);
 }
 
 /**

@@ -222,7 +222,7 @@ export const ExpensesRepo = {
     const pattern = `%${text}%`;
     const rows = await db.getAllAsync<ExpenseRow>(
       `SELECT * FROM expenses
-        WHERE merchant LIKE ? OR note LIKE ?
+        WHERE (merchant LIKE ? OR note LIKE ?) AND status = 'confirmed'
         ORDER BY date DESC, time DESC
         LIMIT 200`,
       [pattern, pattern],

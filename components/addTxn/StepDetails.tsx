@@ -21,6 +21,13 @@ type StepDetailsProps = {
   deleteLabel?: string;
 };
 
+const TIME = new Intl.DateTimeFormat('en-IN', {
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+const SHORT_DATE = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
+
 const formatDateTime = (date: string, time: string): string => {
   const d = new Date(`${date}T${time}:00`);
   const today = new Date();
@@ -28,14 +35,10 @@ const formatDateTime = (date: string, time: string): string => {
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
   const isYesterday = d.toDateString() === yesterday.toDateString();
-  const timeStr = d.toLocaleTimeString('en-IN', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
+  const timeStr = TIME.format(d);
   if (isSameDay) return `Today, ${timeStr}`;
   if (isYesterday) return `Yesterday, ${timeStr}`;
-  return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${timeStr}`;
+  return `${SHORT_DATE.format(d)}, ${timeStr}`;
 };
 
 export function StepDetails({

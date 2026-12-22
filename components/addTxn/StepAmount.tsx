@@ -8,6 +8,7 @@ import { formatINR, sanitizeAmountText } from '@/lib/domain/currency';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { TxnType } from '@/lib/types';
 
+const WHOLE = new Intl.NumberFormat('en-IN');
 const QUICK_AMOUNTS = [50, 100, 500, 1000];
 
 type StepAmountProps = {
@@ -40,7 +41,7 @@ export function StepAmount({
   const isIncome = type === 'income';
   const amountColor = isIncome ? palette.positive : palette.ink;
   const whole = Math.floor(amount);
-  const wholeStr = whole.toLocaleString('en-IN');
+  const wholeStr = WHOLE.format(whole);
   const decimalCents = Math.round((amount - whole) * 100);
   const decimalStr = `.${decimalCents.toString().padStart(2, '0')}`;
 

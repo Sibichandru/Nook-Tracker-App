@@ -55,7 +55,6 @@ export default function SettingsScreen() {
   const { user } = useAuth();
   const settings = useStore((s) => s.settings);
   const updateSettings = useStore((s) => s.updateSettings);
-  const expenses = useStore((s) => s.expenses);
   const categories = useStore((s) => s.categories);
 
   const importExpenses = useStore((s) => s.importExpenses);
@@ -67,7 +66,9 @@ export default function SettingsScreen() {
       // Default export = confirmed rows only. Pending detections aren't user
       // expenses yet; rejected rows are soft-deleted noise. Iter 35 will add
       // toggles for including either.
-      const exportable = expenses.filter((e) => e.status === 'confirmed');
+      const exportable = useStore
+        .getState()
+        .expenses.filter((e) => e.status === 'confirmed');
       await exportAndShareExpenses(exportable, categoriesById);
     } catch (e) {
       Alert.alert(

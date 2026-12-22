@@ -9,7 +9,7 @@
  * hydration gate so `expenses` is populated before we count it.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { AppState, type AppStateStatus, Platform } from 'react-native';
 
 import { useStore } from '@/lib/store';
@@ -29,14 +29,6 @@ export function countPendingExpenses(
 export function usePendingReminder() {
   const enabled = useStore((s) => s.settings.pendingReminderEnabled);
 
-  // Read the expense list through a ref rather than as an effect dependency:
-  // it changes on every edit, and re-subscribing AppState on each keystroke of
-  // an expense edit would be wasteful. We only need its value at the moment the
-  // app backgrounds.
-  const expenses = useStore((s) => s.expenses);
-  const expensesRef = useRef(expenses);
-  expensesRef.current = expenses;
-
   useEffect(() => {
     if (Platform.OS !== 'android') return;
 
@@ -54,7 +46,7 @@ export function usePendingReminder() {
       }
       if (state === 'background') {
         void schedulePendingReminder(
-          countPendingExpenses(expensesRef.current),
+          countPendingExpenses(useStore.getState().expenses),
         );
       }
     };

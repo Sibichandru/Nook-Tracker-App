@@ -116,34 +116,32 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
         status: 'confirmed' as const,
       };
 
-      try {
-        // Edit and review both flow through updateExpense — review just
-        // happens to flip status: 'pending' → 'confirmed' via the payload.
-        if (
-          (state.mode === 'edit' || state.mode === 'review') &&
-          state.initial
-        ) {
-          await updateExpense(state.initial.id, payload);
-        } else {
-          await addExpense({
-            ...payload,
-            source: 'manual',
-            recurringId: null,
-          });
-        }
-        Haptics.notificationAsync(
-          Haptics.NotificationFeedbackType.Success,
-        ).catch(() => {});
-        handleClose();
-      } catch (e) {
-        Haptics.notificationAsync(
-          Haptics.NotificationFeedbackType.Error,
-        ).catch(() => {});
-        Alert.alert(
-          'Could not save',
-          e instanceof Error ? e.message : 'Unknown error',
-        );
-      }
+      // Edit and review both flow through updateExpense — review just
+      // happens to flip status: 'pending' → 'confirmed' via the payload.
+      const write =
+        (state.mode === 'edit' || state.mode === 'review') && state.initial
+          ? updateExpense(state.initial.id, payload)
+          : addExpense({
+              ...payload,
+              source: 'manual',
+              recurringId: null,
+            });
+      return write
+        .then(() => {
+          Haptics.notificationAsync(
+            Haptics.NotificationFeedbackType.Success,
+          ).catch(() => {});
+          handleClose();
+        })
+        .catch((e) => {
+          Haptics.notificationAsync(
+            Haptics.NotificationFeedbackType.Error,
+          ).catch(() => {});
+          Alert.alert(
+            'Could not save',
+            e instanceof Error ? e.message : 'Unknown error',
+          );
+        });
     };
 
     const handleDelete = () => {

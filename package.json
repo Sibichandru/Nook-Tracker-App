@@ -10,6 +10,7 @@
     "lint": "expo lint",
     "icons": "./scripts/gen-icons.sh",
     "check": "tsc --noEmit && expo lint",
+    "check:compiler": "node scripts/compiler-check.js",
     "tunnel": "./scripts/dev-tunnel.sh",
     "build:dev:local": "eas build --profile development --platform android --local",
     "build:prod:local": "eas build --profile production --platform android --local",

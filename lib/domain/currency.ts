@@ -1,3 +1,5 @@
+const INR = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+
 /**
  * INR formatter with optional compact (lakh/crore) grouping. Ported from the
  * Paisa design's tokens.jsx — keep this byte-equivalent so screens that match
@@ -20,7 +22,7 @@ export function formatINR(
       return '₹' + (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
     }
   }
-  return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  return '₹' + INR.format(n);
 }
 
 /**

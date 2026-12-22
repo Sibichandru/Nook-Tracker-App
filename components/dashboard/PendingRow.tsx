@@ -56,22 +56,14 @@ export function PendingRow({
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
       () => {},
     );
-    try {
-      await confirmExpense(expense.id);
-    } finally {
-      setBusy(null);
-    }
+    await confirmExpense(expense.id).finally(() => setBusy(null));
   };
 
   const handleReject = async () => {
     if (busy) return;
     setBusy('reject');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    try {
-      await rejectExpense(expense.id);
-    } finally {
-      setBusy(null);
-    }
+    await rejectExpense(expense.id).finally(() => setBusy(null));
   };
 
   return (

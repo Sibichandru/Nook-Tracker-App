@@ -27,6 +27,7 @@ import {
   previousRange,
   rangeFor,
 } from '@/lib/domain/periods';
+import { parseISODate, toISODate } from '@/lib/domain/dates';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Expense } from '@/lib/types';
@@ -43,18 +44,16 @@ export default function DashboardScreen() {
   const activeCategoryFilter = useStore((s) => s.ui.activeCategoryFilter);
   const filters = useStore((s) => s.filters);
 
-  const now = new Date();
+  const today = toISODate(new Date()); // string: changes only when the day does
   const { start, end } = useMemo(() => {
     if (activePeriod === 'custom' && filters.startDate && filters.endDate) {
       return { start: filters.startDate, end: filters.endDate };
     }
-    return rangeFor(activePeriod, now);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activePeriod, filters.startDate, filters.endDate, now.toDateString()]);
+    return rangeFor(activePeriod, parseISODate(today));
+  }, [activePeriod, filters.startDate, filters.endDate, today]);
   const prev = useMemo(
-    () => previousRange(activePeriod, now),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activePeriod, now.toDateString()],
+    () => previousRange(activePeriod, parseISODate(today)),
+    [activePeriod, today],
   );
 
   // Pending rows live in the pending tray (iter 32). Hero card, transactions
@@ -121,7 +120,7 @@ export default function DashboardScreen() {
   const trendPct =
     prevTotal > 0 ? ((total - prevTotal) / prevTotal) * 100 : null;
 
-  const label = currentPeriodLabel(activePeriod, now);
+  const label = currentPeriodLabel(activePeriod, parseISODate(today));
 
   // Shared scroll offset drives the hero fade/translate and topbar border.
   const scrollY = useSharedValue(0);

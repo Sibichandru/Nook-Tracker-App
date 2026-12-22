@@ -61,17 +61,18 @@ export default function SearchScreen() {
     }
     let cancelled = false;
     setSearching(true);
-    const timer = setTimeout(async () => {
-      try {
-        const rows = await ExpensesRepo.search(trimmed);
-        // Pending detections are reviewed from the dashboard's pending tray,
-        // not surfaced here. Iter 35 adds an opt-in toggle for rejected rows.
-        if (!cancelled) {
-          setResults(rows.filter((r) => r.status === 'confirmed'));
-        }
-      } finally {
-        if (!cancelled) setSearching(false);
-      }
+    const timer = setTimeout(() => {
+      ExpensesRepo.search(trimmed)
+        .then((rows) => {
+          // Pending detections are reviewed from the dashboard's pending tray,
+          // not surfaced here. Iter 35 adds an opt-in toggle for rejected rows.
+          if (!cancelled) {
+            setResults(rows.filter((r) => r.status === 'confirmed'));
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setSearching(false);
+        });
     }, 200);
     return () => {
       cancelled = true;
