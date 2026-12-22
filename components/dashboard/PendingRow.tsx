@@ -7,11 +7,10 @@ import { PIcon } from '@/components/ui/PIcon';
 import { categoryColor, categoryIcon } from '@/components/ui/categoryVisuals';
 import { withAlpha } from '@/constants/theme';
 import { formatINR } from '@/lib/domain/currency';
+import { rowTime } from '@/lib/domain/dates';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Category, Expense } from '@/lib/types';
-
-import { rowTime } from './TxnRow';
 
 type PendingRowProps = {
   expense: Expense;
@@ -116,7 +115,7 @@ export function PendingRow({
           {expense.merchant ?? 'Unknown source'}
         </Text>
         <View style={styles.meta}>
-          <Text style={styles.metaText}>
+          <Text style={[styles.metaText, styles.shrink]} numberOfLines={1}>
             {isUncategorized ? 'Tap to categorize' : (category?.name ?? 'Other')}
           </Text>
           {time ? (
@@ -219,6 +218,10 @@ function makeStyles(palette: Palette, isLast: boolean) {
       fontFamily: 'Inter_400Regular',
       fontSize: 11.5,
       color: palette.inkMuted,
+    },
+    // Truncates instead of running under the amount on narrow phones.
+    shrink: {
+      flexShrink: 1,
     },
     metaDot: {
       fontSize: 11,

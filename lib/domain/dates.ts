@@ -3,6 +3,8 @@
  * produces 'Today' / 'Yesterday' / 'Wed, 22 Apr' style labels in en-IN locale.
  */
 
+import type { Expense } from '@/lib/types';
+
 /**
  * Local-calendar `YYYY-MM-DD`. Never use `toISOString()` for date keys — it
  * gives the UTC day, which is off by one around local midnight (e.g. IST).
@@ -57,6 +59,17 @@ export function fmtTime(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
   if (!Number.isFinite(h) || !Number.isFinite(m)) return '';
   return TIME.format(new Date(2000, 0, 1, h, m));
+}
+
+/**
+ * Time shown on a list row. Recurring and imported rows store "00:00" for
+ * "no time", and nothing on the row says which it is, so "00:00" shows no time
+ * unless the row is a captured notification (those carry the real time). A
+ * manual entry at exactly midnight therefore shows no time either.
+ */
+export function rowTime(e: Pick<Expense, 'source' | 'time'>): string {
+  if (e.time === '00:00' && e.source !== 'notification') return '';
+  return fmtTime(e.time);
 }
 
 /** `YYYY-MM-DD` → "22 Dec 2026" (en-IN). */

@@ -10,7 +10,7 @@
 import { strict as assert } from 'node:assert';
 
 import { dailyTotals, monthlyTotalsAsDaily } from '../charts.ts';
-import { fmtDate, fmtDay, fmtTime, parseISODate, toISODate } from '../dates.ts';
+import { fmtDate, fmtDay, fmtTime, parseISODate, rowTime, toISODate } from '../dates.ts';
 import { avgDayCount, monthSpendByCategory } from '../spend.ts';
 import { currentPeriodLabel, previousRange, rangeFor } from '../periods.ts';
 import { emptyDraft } from '../transactionDraft.ts';
@@ -72,6 +72,14 @@ check('fmtTime: 12-hour, midnight is 12:00 am', () => {
   assert.equal(fmtTime('00:00'), '12:00 am');
   assert.equal(fmtTime('12:00'), '12:00 pm');
   assert.equal(fmtTime(''), '');
+});
+
+check('rowTime: 00:00 shows no time unless captured from a notification', () => {
+  assert.equal(rowTime({ source: 'recurring', time: '00:00' }), '');
+  assert.equal(rowTime({ source: 'manual', time: '00:00' }), ''); // CSV import or manual
+  assert.equal(rowTime({ source: 'notification', time: '00:00' }), '12:00 am');
+  assert.equal(rowTime({ source: 'manual', time: '14:05' }), '2:05 pm');
+  assert.equal(rowTime({ source: 'recurring', time: '09:30' }), '9:30 am');
 });
 
 check('fmtDate: day month year', () => {

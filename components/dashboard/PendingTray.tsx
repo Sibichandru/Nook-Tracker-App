@@ -26,8 +26,8 @@ type PendingTrayProps = {
 const VISIBLE_ROW_COUNT = 4;
 const APPROX_ROW_HEIGHT = 55;
 const MAX_LIST_HEIGHT = VISIBLE_ROW_COUNT * APPROX_ROW_HEIGHT;
-// Rows mounted until "+N more" is tapped, so a big backlog doesn't mount (and
-// re-render) every row with the dashboard.
+// Rows mounted at first and per "+N more" tap, so a big backlog doesn't mount
+// (and re-render) every row with the dashboard.
 const MAX_SHOWN = 20;
 
 /**
@@ -46,8 +46,8 @@ export function PendingTray({ pending, onReview }: PendingTrayProps) {
   const categories = useStore((s) => s.categories);
   const styles = makeStyles(palette, accent);
   const [collapsed, setCollapsed] = useState<boolean>(false);
-  // How many rows to mount. "+N more" raises it to the backlog size at that
-  // moment, so a later, bigger backlog is capped again; collapsing resets it.
+  // How many rows to mount. "+N more" raises it by MAX_SHOWN; collapsing or
+  // reopening the tray resets it.
   const [limit, setLimit] = useState(MAX_SHOWN);
 
   const categoriesById = useMemo<Map<string, Category>>(
@@ -122,8 +122,8 @@ export function PendingTray({ pending, onReview }: PendingTrayProps) {
           {hiddenCount > 0 ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Show ${hiddenCount} more to review`}
-              onPress={() => setLimit(pending.length)}
+              accessibilityLabel={`Show ${Math.min(MAX_SHOWN, hiddenCount)} more to review, ${hiddenCount} left`}
+              onPress={() => setLimit((n) => n + MAX_SHOWN)}
               style={({ pressed }) => [styles.more, pressed && styles.headerPressed]}
             >
               <Text style={[styles.moreText, { color: accent.ink }]}>

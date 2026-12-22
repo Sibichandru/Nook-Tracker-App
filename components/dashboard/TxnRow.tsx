@@ -13,7 +13,7 @@ import { IconCircle } from '@/components/ui/IconCircle';
 import { PIcon, type PIconName } from '@/components/ui/PIcon';
 import { categoryColor, categoryIcon } from '@/components/ui/categoryVisuals';
 import { formatINR } from '@/lib/domain/currency';
-import { fmtTime } from '@/lib/domain/dates';
+import { rowTime } from '@/lib/domain/dates';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Category, Density, Expense, PaymentMethod } from '@/lib/types';
 
@@ -23,16 +23,6 @@ const PAYMENT_ICON: Record<PaymentMethod, PIconName> = {
   upi: 'upi',
   bank: 'card',
 };
-
-/**
- * 12-hour time for a list row, or '' when the row has no real time: the
- * recurring engine stores "00:00" for its rows. A manual midnight entry still
- * shows "12:00 am".
- */
-export function rowTime(expense: Expense): string {
-  if (expense.source === 'recurring' && expense.time === '00:00') return '';
-  return fmtTime(expense.time);
-}
 
 /** Width of the revealed delete action panel. */
 const DELETE_ACTION_WIDTH = 84;
@@ -100,7 +90,9 @@ export function TxnRow({
           {expense.merchant ?? category?.name ?? 'Expense'}
         </Text>
         <View style={styles.meta}>
-          <Text style={styles.metaText}>{category?.name ?? 'Other'}</Text>
+          <Text style={[styles.metaText, styles.shrink]} numberOfLines={1}>
+            {category?.name ?? 'Other'}
+          </Text>
           <Text style={styles.metaDot}>·</Text>
           <PIcon
             name={PAYMENT_ICON[expense.paymentMethod]}
@@ -240,6 +232,10 @@ function makeStyles(palette: Palette, density: Density, isLast: boolean) {
       fontFamily: 'Inter_400Regular',
       fontSize: 11.5,
       color: palette.inkMuted,
+    },
+    // Truncates instead of running under the amount on narrow phones.
+    shrink: {
+      flexShrink: 1,
     },
     metaDot: {
       fontSize: 11,
