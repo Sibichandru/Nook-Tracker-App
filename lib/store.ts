@@ -91,9 +91,10 @@ type StoreActions = {
     patch?: Partial<Omit<Expense, 'id' | 'createdAt'>>,
   ) => Promise<void>;
   /**
-   * Soft-delete a pending detection. The row stays (search shows confirmed
-   * rows only, so it is out of sight) so the drain's dedupe skips the same
-   * notification next time.
+   * Soft-delete a pending detection. Its note and merchant are cleared; the
+   * row stays hidden (lists and search show confirmed rows only) with its
+   * amount, date and time so the drain's dedupe skips the same payment next
+   * time.
    */
   rejectExpense: (id: string) => Promise<void>;
 
@@ -290,7 +291,10 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
         // all their data. Rules that committed are merged below; the failing
         // rule's transaction rolled back, so its cursor is unchanged and the
         // next engine run or launch retries it.
-        console.error('Recurring catch-up failed:', e);
+        console.error(
+          'Recurring catch-up failed:',
+          e instanceof Error ? e.name : typeof e,
+        );
       }
       const expenses = withNewRows(caughtUp.newExpenses, initialExpenses);
       const mergedRecurring = withCursors(recurring, caughtUp.updatedRules);
@@ -386,15 +390,17 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
     }));
   },
   rejectExpense: async (id) => {
-    // A rejected detection keeps nothing of the message text.
+    // A rejected detection keeps nothing of the message: no note, no merchant.
+    // The drain's duplicate check needs only source, date, time and amount.
     const wipe = get().expenses.find((e) => e.id === id)?.source === 'notification';
-    await ExpensesRepo.update(id, wipe ? { status: 'rejected', note: null } : { status: 'rejected' });
+    const patch: Partial<Expense> = wipe
+      ? { status: 'rejected', note: null, merchant: null }
+      : { status: 'rejected' };
+    await ExpensesRepo.update(id, patch);
     const now = new Date().toISOString();
     set((s) => ({
       expenses: s.expenses.map((e) =>
-        e.id === id
-          ? { ...e, status: 'rejected', ...(wipe ? { note: null } : {}), updatedAt: now }
-          : e,
+        e.id === id ? { ...e, ...patch, updatedAt: now } : e,
       ),
     }));
   },

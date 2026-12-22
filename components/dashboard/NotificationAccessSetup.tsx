@@ -372,7 +372,7 @@ function makeStepStyles(palette: Palette, accent: Accent) {
       paddingVertical: 7,
       borderRadius: 8,
       borderWidth: 1,
-      borderColor: accent.base,
+      borderColor: accent.ink,
       backgroundColor: 'transparent',
     },
     ctaPressed: {

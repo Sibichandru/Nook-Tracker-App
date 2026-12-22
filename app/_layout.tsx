@@ -174,7 +174,10 @@ function useNewDayOnForeground() {
       if (!store.hydrated) return;
       store.refreshToday();
       store.runRecurringEngine().catch((e: unknown) => {
-        console.error('Recurring run failed:', e);
+        console.error(
+          'Recurring run failed:',
+          e instanceof Error ? e.name : typeof e,
+        );
       });
     };
 

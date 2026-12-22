@@ -187,7 +187,12 @@ export async function drainNotificationQueue(): Promise<DrainResult> {
     });
   }
 
-  // Nothing above awaits, so the store read here is current at insert time.
+  // Capture switched off while the file was being read: insert nothing and
+  // leave the queue to Settings, which clears it. Nothing below awaits before
+  // the insert, so this and the store read are current at insert time.
+  // ponytail: the insert itself can wait a few ms behind a queued recurring
+  // run; move this check into the queued transaction if that ever matters.
+  if (!useStore.getState().settings.notificationCaptureEnabled) return result;
   // One transaction and one state update for the whole pass.
   const fresh = freshCaptures(captured, useStore.getState().expenses);
   result.skipped = captured.length - fresh.length;

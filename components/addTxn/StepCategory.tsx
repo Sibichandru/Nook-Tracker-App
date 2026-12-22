@@ -17,12 +17,15 @@ import { type Palette, useTheme } from '@/lib/theme';
 
 type StepCategoryProps = {
   categoryId: string | null;
+  /** The transaction's category when the sheet opened; null for a new one. */
+  openedCategoryId: string | null;
   error?: string;
   onCategoryChange: (id: string) => void;
 };
 
 export function StepCategory({
   categoryId,
+  openedCategoryId,
   error,
   onCategoryChange,
 }: StepCategoryProps) {
@@ -30,10 +33,11 @@ export function StepCategory({
   const styles = makeStyles(palette);
   const categories = useStore((s) => s.categories);
   // 'uncategorized' is the fallback for captured items and deleted categories,
-  // not a choice: shown only while it is the current one, so a captured item
-  // can be seen as uncategorized and moved off it.
+  // not a choice: shown only when the transaction had it on opening, so a
+  // captured item can be seen as uncategorized and moved off it. Decided from
+  // the opening value, not the draft, so the tiles don't shift on a pick.
   const choices = categories.filter(
-    (c) => c.id !== 'uncategorized' || c.id === categoryId,
+    (c) => c.id !== 'uncategorized' || c.id === openedCategoryId,
   );
 
   const newSheetRef = useRef<AddCategorySheetRef>(null);

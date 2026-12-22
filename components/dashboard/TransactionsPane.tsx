@@ -11,6 +11,7 @@ import {
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { PIconName } from '@/components/ui/PIcon';
+import { THEME } from '@/constants/theme';
 import {
   type DayHeaderItem,
   emptyListKind,
@@ -251,16 +252,16 @@ function makeStyles(palette: Palette) {
       fontSize: 13,
       color: palette.inkMuted,
     },
-    // The day card (Card, radius 16) split across cells. No elevation: a
-    // shadow per cell would draw lines where the cells meet.
+    // Search's day card (Card, THEME.radius.lg) split across cells. No
+    // elevation: a shadow per cell would draw lines where the cells meet.
     cardTop: {
       marginTop: 12,
       backgroundColor: palette.surface,
       borderColor: palette.border,
       borderWidth: 1,
       borderBottomWidth: 0,
-      borderTopLeftRadius: 16,
-      borderTopRightRadius: 16,
+      borderTopLeftRadius: THEME.radius.lg,
+      borderTopRightRadius: THEME.radius.lg,
     },
     cardSide: {
       backgroundColor: palette.surface,
@@ -270,8 +271,8 @@ function makeStyles(palette: Palette) {
     },
     cardBottom: {
       borderBottomWidth: 1,
-      borderBottomLeftRadius: 16,
-      borderBottomRightRadius: 16,
+      borderBottomLeftRadius: THEME.radius.lg,
+      borderBottomRightRadius: THEME.radius.lg,
       overflow: 'hidden',
     },
     emptyCard: {

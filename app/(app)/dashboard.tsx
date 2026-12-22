@@ -26,6 +26,7 @@ import {
   renderPaneItem,
 } from '@/components/dashboard/TransactionsPane';
 import { FAB } from '@/components/ui/FAB';
+import { THEME } from '@/constants/theme';
 import {
   currentPeriodLabel,
   previousRange,
@@ -238,9 +239,10 @@ function makeStyles(palette: Palette, bottomInset: number) {
       // Clears the FAB: the old 14 gap + 40 tail spacer + 120 padding.
       paddingBottom: 174 + bottomInset,
     },
+    // Same page gap as Search.
     top: {
-      gap: 14,
-      marginBottom: 14,
+      gap: THEME.space.lg,
+      marginBottom: THEME.space.lg,
     },
     fabPin: {
       position: 'absolute',

@@ -307,6 +307,7 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
             ) : state.step === 1 ? (
               <StepCategory
                 categoryId={state.draft.categoryId}
+                openedCategoryId={state.initial?.categoryId ?? null}
                 error={state.errors.categoryId}
                 onCategoryChange={(id) =>
                   dispatch({ type: 'patch', patch: { categoryId: id } })

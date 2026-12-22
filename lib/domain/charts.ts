@@ -53,7 +53,7 @@ export type CategoryBucket = {
 /**
  * Sums expenses by category and returns the top `limit` buckets sorted by
  * amount descending. Income is excluded. Unknown categories fall back to a
- * neutral grey "Other".
+ * neutral grey "Uncategorized", the name rows use.
  */
 /**
  * Returns the last `months` months of expense totals as DailyTotal-shaped
@@ -102,7 +102,7 @@ export function topCategoryBuckets(
         categoryId: id,
         amount,
         color: cat?.color ?? '#8B8E94',
-        name: cat?.name ?? 'Other',
+        name: cat?.name ?? 'Uncategorized',
       };
     });
 }

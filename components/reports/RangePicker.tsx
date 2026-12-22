@@ -2,13 +2,20 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 
 export type RangeKey = '7d' | '30d' | '3m' | '6m' | '12m';
 
-const OPTIONS: { value: RangeKey; label: string }[] = [
-  { value: '7d', label: '7d' },
-  { value: '30d', label: '30d' },
-  { value: '3m', label: '3m' },
-  { value: '6m', label: '6m' },
-  { value: '12m', label: '12m' },
-];
+/** Spoken for each option, and with the totals and chart on Reports. */
+export const RANGE_NAMES: Record<RangeKey, string> = {
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
+  '3m': 'Last 3 months',
+  '6m': 'Last 6 months',
+  '12m': 'Last 12 months',
+};
+
+const OPTIONS = (['7d', '30d', '3m', '6m', '12m'] as const).map((value) => ({
+  value,
+  label: value,
+  a11yLabel: RANGE_NAMES[value],
+}));
 
 export const RANGE_DAYS: Record<RangeKey, number> = {
   '7d': 7,

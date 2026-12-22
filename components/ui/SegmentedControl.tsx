@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { type Palette, useTheme } from '@/lib/theme';
 
-type Option<T extends string> = { value: T; label: string };
+/** `a11yLabel` is read aloud instead of `label`, for short labels like "7d". */
+type Option<T extends string> = { value: T; label: string; a11yLabel?: string };
 
 type SegmentedControlProps<T extends string> = {
   options: Option<T>[];
@@ -30,7 +31,7 @@ export function SegmentedControl<T extends string>({
             key={o.value}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={o.label}
+            accessibilityLabel={o.a11yLabel ?? o.label}
             onPress={() => {
               if (!active) Haptics.selectionAsync().catch(() => {});
               onChange(o.value);

@@ -40,6 +40,7 @@ import { Button } from '@/components/ui/Button';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { THEME } from '@/constants/theme';
+import { deleteSharedCopy } from '@/lib/export';
 import {
   ALLOWED_PACKAGES,
   isAllowedPackage,
@@ -64,7 +65,7 @@ const APP_NAMES = new Map([
   ['in.org.npci.upiapp', 'BHIM'],
   ['com.dreamplug.androidapp', 'CRED'],
   ['com.cred.app', 'CRED'],
-  ['com.amazon.mShop.android.shopping', 'Amazon Pay'],
+  ['com.amazon.mShop.android.shopping', 'Amazon (for Amazon Pay)'],
   ['com.naviapp', 'Navi'],
   ['com.csam.icici.bank.imobile', 'ICICI Bank'],
   ['com.snapwork.hdfc', 'HDFC Bank'],
@@ -133,8 +134,8 @@ export default function NotificationAppsScreen() {
     updateSettings({ notificationPackages: next })
       .then(() => syncAllowlist())
       .then(() => setMessage(note))
-      .catch((e) => {
-        console.warn(e);
+      .catch((e: unknown) => {
+        console.warn(e instanceof Error ? e.name : typeof e);
         setMessage('Couldn’t update your apps. Please try again.');
       })
       .finally(() => {
@@ -187,23 +188,26 @@ export default function NotificationAppsScreen() {
     setBusy(true);
     Sharing.isAvailableAsync()
       .then((available) => {
-        const dir = FileSystem.documentDirectory;
+        const dir = FileSystem.cacheDirectory;
         if (!available || !dir) {
           setMessage('Sharing isn’t available on this phone.');
           return;
         }
         const uri = `${dir}tuckaway-notification-diagnostics.txt`;
+        // Deleted once the share sheet returns, whatever happened there.
         return FileSystem.writeAsStringAsync(uri, buildDiagnosticsReport(snap), {
           encoding: FileSystem.EncodingType.UTF8,
-        }).then(() =>
-          Sharing.shareAsync(uri, {
-            mimeType: 'text/plain',
-            dialogTitle: 'Tuckaway notification diagnostics',
-          }),
-        );
+        })
+          .then(() =>
+            Sharing.shareAsync(uri, {
+              mimeType: 'text/plain',
+              dialogTitle: 'Tuckaway notification diagnostics',
+            }),
+          )
+          .finally(() => deleteSharedCopy(uri));
       })
-      .catch((e) => {
-        console.warn(e);
+      .catch((e: unknown) => {
+        console.warn(e instanceof Error ? e.name : typeof e);
         setMessage('Couldn’t share diagnostics. Please try again.');
       })
       .finally(() => setBusy(false));
@@ -236,7 +240,7 @@ export default function NotificationAppsScreen() {
 
         {snap && !snap.granted ? (
           <Button
-            label="Grant notification access"
+            label="Open notification access"
             onPress={openPermissionSettings}
           />
         ) : null}
@@ -247,7 +251,7 @@ export default function NotificationAppsScreen() {
 
         {snap && !snap.batteryExempt ? (
           <Button
-            label="Battery settings"
+            label="Open battery settings"
             variant="secondary"
             onPress={requestIgnoreBatteryOptimizations}
             disabled={busy}

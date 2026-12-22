@@ -68,7 +68,11 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
     const insets = useSafeAreaInsets();
     const addRecurring = useStore((s) => s.addRecurring);
     const runRecurringEngine = useStore((s) => s.runRecurringEngine);
-    const categories = useStore((s) => s.categories);
+    // 'uncategorized' is a fallback, not a choice: a new rule has no current
+    // category to show it for.
+    const categories = useStore((s) => s.categories).filter(
+      (c) => c.id !== 'uncategorized',
+    );
 
     const [amountText, setAmountText] = useState('');
     const [merchant, setMerchant] = useState('');

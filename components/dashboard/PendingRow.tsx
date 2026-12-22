@@ -25,8 +25,9 @@ type PendingRowProps = {
  *   - Tick:  confirms the row. Opens the review sheet if category is still
  *            'uncategorized' (the parser doesn't infer categories), otherwise
  *            flips status directly with a success haptic.
- *   - Cross: asks to confirm, then rejects. Rejected rows are soft-deleted
- *            and recoverable from search (iter 35).
+ *   - Cross: asks to confirm, then rejects. A rejected row loses its note
+ *            and merchant and stays hidden, so the same payment isn't
+ *            captured again.
  *   - Body:  opens the review sheet prefilled for edit-and-confirm.
  */
 export function PendingRow({

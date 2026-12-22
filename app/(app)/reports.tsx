@@ -4,7 +4,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DonutChart } from '@/components/dashboard/charts/DonutChart';
 import { LineChart } from '@/components/dashboard/charts/LineChart';
-import { RangePicker, RANGE_DAYS, type RangeKey } from '@/components/reports/RangePicker';
+import {
+  RANGE_DAYS,
+  RANGE_NAMES,
+  RangePicker,
+  type RangeKey,
+} from '@/components/reports/RangePicker';
 import { Card } from '@/components/ui/Card';
 import { IconCircle } from '@/components/ui/IconCircle';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -32,15 +37,6 @@ const isoDaysAgo = (n: number): string => {
   return toISODate(d);
 };
 const isoToday = (): string => toISODate(new Date());
-
-// Spoken with the totals and the chart: RangePicker shows only "7d", "30d"…
-const RANGE_NAMES: Record<RangeKey, string> = {
-  '7d': 'Last 7 days',
-  '30d': 'Last 30 days',
-  '3m': 'Last 3 months',
-  '6m': 'Last 6 months',
-  '12m': 'Last 12 months',
-};
 
 export default function ReportsScreen() {
   const { palette } = useTheme();
@@ -237,7 +233,7 @@ function makeStyles(palette: Palette) {
     },
     summaryLabel: {
       fontFamily: 'Inter_600SemiBold',
-      fontSize: 10,
+      fontSize: 11,
       letterSpacing: 0.6,
       textTransform: 'uppercase',
       color: palette.inkMuted,

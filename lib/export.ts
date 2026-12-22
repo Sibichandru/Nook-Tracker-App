@@ -1,5 +1,5 @@
 // expo-file-system v19 (SDK 54) renamed the top-level API. The legacy entry
-// point exposes the familiar documentDirectory / writeAsStringAsync /
+// point exposes the familiar cacheDirectory / writeAsStringAsync /
 // EncodingType surface used here.
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -14,7 +14,7 @@ export type ExportResult = {
 };
 
 /**
- * Serializes `expenses` to a CSV and writes it to the app's document directory.
+ * Serializes `expenses` to a CSV and writes it to the app's cache directory.
  * Returns the file URI + suggested filename for sharing.
  */
 export async function writeExpensesCSV(
@@ -24,9 +24,9 @@ export async function writeExpensesCSV(
   const csv = expensesToCSV(expenses, categoriesById);
   const date = toISODate(new Date());
   const filename = `tuckaway-export-${date}.csv`;
-  const dir = FileSystem.documentDirectory;
+  const dir = FileSystem.cacheDirectory;
   if (!dir) {
-    throw new Error('No document directory available on this platform.');
+    throw new Error('No cache directory available on this platform.');
   }
   const uri = dir + filename;
   await FileSystem.writeAsStringAsync(uri, csv, {
@@ -52,13 +52,24 @@ export async function shareFile(uri: string, filename: string): Promise<void> {
 }
 
 /**
- * Convenience wrapper for the Settings screen: write + share in one call.
+ * Deletes a shared file once the share sheet has returned. Never rejects, so
+ * a failed delete can't turn a finished share into an error.
+ */
+export function deleteSharedCopy(uri: string): Promise<void> {
+  return FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
+}
+
+/**
+ * Convenience wrapper for the Settings screen: write + share in one call. The
+ * file holds notes, which can hold notification text, so it is deleted when
+ * the share sheet returns: shared, cancelled or failed.
  */
 export async function exportAndShareExpenses(
   expenses: Expense[],
   categoriesById: Map<string, Category>,
 ): Promise<ExportResult> {
   const result = await writeExpensesCSV(expenses, categoriesById);
-  await shareFile(result.uri, result.filename);
-  return result;
+  return shareFile(result.uri, result.filename)
+    .then(() => result)
+    .finally(() => deleteSharedCopy(result.uri));
 }
