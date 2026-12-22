@@ -2,8 +2,7 @@ import {
   BottomSheetBackdrop,
   type BottomSheetBackdropProps,
   BottomSheetModal,
-  BottomSheetTextInput,
-  BottomSheetView,
+  BottomSheetScrollView,
 } from '@gorhom/bottom-sheet';
 import DateTimePicker, {
   type DateTimePickerEvent,
@@ -21,8 +20,11 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { parseISODate } from '@/lib/domain/dates';
+import { SHEET_MAX_HEIGHT_RATIO, SheetHeader } from '@/components/ui/SheetHeader';
+import { TextField } from '@/components/ui/TextField';
+import { fmtDate, parseISODate } from '@/lib/domain/dates';
 import { isCustomRangeComplete, normalizeRange } from '@/lib/domain/filters';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
@@ -109,7 +111,7 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
     );
 
     const maxSheetHeight = useMemo(
-      () => windowHeight * 0.92,
+      () => windowHeight * SHEET_MAX_HEIGHT_RATIO,
       [windowHeight],
     );
 
@@ -185,20 +187,26 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
         handleIndicatorStyle={{ backgroundColor: palette.borderStrong }}
         keyboardBehavior="interactive"
       >
-        <BottomSheetView style={styles.container}>
-          <View style={styles.headerRow}>
-            <Text style={styles.title}>Filters</Text>
-            <Button
-              label="Reset"
-              variant="ghost"
-              size="sm"
-              onPress={handleReset}
-              hapticFeedback={false}
-            />
-          </View>
+        {/* Scrolls when content is taller than the sheet's max height. */}
+        <BottomSheetScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+        >
+          <SheetHeader
+            title="Filters"
+            right={
+              <Button
+                label="Reset"
+                variant="ghost"
+                size="sm"
+                onPress={handleReset}
+                hapticFeedback={false}
+              />
+            }
+          />
 
           <View style={styles.body}>
-            <Section title="Period" palette={palette}>
+            <Section title="Period">
               <SegmentedControl
                 options={PERIOD_OPTIONS}
                 value={draft.period}
@@ -210,22 +218,22 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
                     style={styles.dateCol}
                     onPress={() => setDatePicker('start')}
                     accessibilityRole="button"
-                    accessibilityLabel={`Start date, ${draft.startDate ?? 'not set'}`}
+                    accessibilityLabel={`Start date, ${draft.startDate ? fmtDate(draft.startDate) : 'not set'}`}
                   >
-                    <Text style={styles.amountLabel}>Start</Text>
+                    <Text style={styles.dateLabel}>Start</Text>
                     <Text style={styles.dateValue}>
-                      {draft.startDate ?? 'Select date'}
+                      {draft.startDate ? fmtDate(draft.startDate) : 'Select date'}
                     </Text>
                   </Pressable>
                   <Pressable
                     style={styles.dateCol}
                     onPress={() => setDatePicker('end')}
                     accessibilityRole="button"
-                    accessibilityLabel={`End date, ${draft.endDate ?? 'not set'}`}
+                    accessibilityLabel={`End date, ${draft.endDate ? fmtDate(draft.endDate) : 'not set'}`}
                   >
-                    <Text style={styles.amountLabel}>End</Text>
+                    <Text style={styles.dateLabel}>End</Text>
                     <Text style={styles.dateValue}>
-                      {draft.endDate ?? 'Select date'}
+                      {draft.endDate ? fmtDate(draft.endDate) : 'Select date'}
                     </Text>
                   </Pressable>
                 </View>
@@ -246,7 +254,7 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
               ) : null}
             </Section>
 
-            <Section title="Categories" palette={palette}>
+            <Section title="Categories">
               <View style={styles.chipRow}>
                 {categories.map((c) => (
                   <Chip
@@ -259,7 +267,7 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
               </View>
             </Section>
 
-            <Section title="Payment methods" palette={palette}>
+            <Section title="Payment methods">
               <View style={styles.chipRow}>
                 {PAYMENT_OPTIONS.map((p) => (
                   <Chip
@@ -272,42 +280,38 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
               </View>
             </Section>
 
-            <Section title="Amount range" palette={palette}>
+            <Section title="Amount range">
               <View style={styles.amountRow}>
                 <View style={styles.amountCol}>
-                  <Text style={styles.amountLabel}>Min</Text>
-                  <BottomSheetTextInput
+                  <TextField
+                    label="Min"
+                    accessibilityLabel="Minimum amount"
                     placeholder="₹0"
-                    placeholderTextColor={palette.inkSoft}
                     keyboardType="decimal-pad"
                     value={minAmountText}
                     onChangeText={setMinAmountText}
-                    style={styles.amountInput}
                   />
                 </View>
                 <View style={styles.amountCol}>
-                  <Text style={styles.amountLabel}>Max</Text>
-                  <BottomSheetTextInput
+                  <TextField
+                    label="Max"
+                    accessibilityLabel="Maximum amount"
                     placeholder="No limit"
-                    placeholderTextColor={palette.inkSoft}
                     keyboardType="decimal-pad"
                     value={maxAmountText}
                     onChangeText={setMaxAmountText}
-                    style={styles.amountInput}
                   />
                 </View>
               </View>
             </Section>
 
-            <Section title="Tags (comma-separated)" palette={palette}>
-              <BottomSheetTextInput
-                placeholder="lunch, work, recurring"
-                placeholderTextColor={palette.inkSoft}
-                value={tagsInput}
-                onChangeText={setTagsInput}
-                style={styles.tagsInput}
-              />
-            </Section>
+            <TextField
+              label="Tags"
+              placeholder="lunch, work, recurring"
+              accessibilityHint="Separate tags with commas."
+              value={tagsInput}
+              onChangeText={setTagsInput}
+            />
           </View>
 
           <View style={styles.footer}>
@@ -319,7 +323,7 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
               fullWidth
             />
           </View>
-        </BottomSheetView>
+        </BottomSheetScrollView>
       </BottomSheetModal>
     );
   },
@@ -328,26 +332,13 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
 function Section({
   title,
   children,
-  palette,
 }: {
   title: string;
   children: React.ReactNode;
-  palette: Palette;
 }) {
   return (
     <View style={{ gap: 8 }}>
-      <Text
-        style={{
-          fontFamily: 'Inter_600SemiBold',
-          fontSize: 12,
-          letterSpacing: 0.4,
-          color: palette.inkMuted,
-          textTransform: 'uppercase',
-          paddingHorizontal: 4,
-        }}
-      >
-        {title}
-      </Text>
+      <SectionTitle>{title}</SectionTitle>
       {children}
     </View>
   );
@@ -360,18 +351,6 @@ function makeStyles(palette: Palette) {
       paddingTop: 6,
       paddingBottom: 18,
       gap: 12,
-    },
-    headerRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 4,
-    },
-    title: {
-      fontFamily: 'DMSerifDisplay_400Regular',
-      fontSize: 22,
-      color: palette.ink,
-      letterSpacing: -0.4,
     },
     body: {
       paddingTop: 8,
@@ -389,7 +368,6 @@ function makeStyles(palette: Palette) {
     },
     amountCol: {
       flex: 1,
-      gap: 4,
     },
     dateRow: {
       flexDirection: 'row',
@@ -411,33 +389,11 @@ function makeStyles(palette: Palette) {
       fontSize: 14,
       color: palette.ink,
     },
-    amountLabel: {
+    dateLabel: {
       fontFamily: 'Inter_500Medium',
       fontSize: 11,
       color: palette.inkMuted,
       paddingHorizontal: 4,
-    },
-    amountInput: {
-      backgroundColor: palette.surfaceAlt,
-      borderWidth: 1,
-      borderColor: palette.border,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontFamily: 'Inter_500Medium',
-      fontSize: 14,
-      color: palette.ink,
-    },
-    tagsInput: {
-      backgroundColor: palette.surfaceAlt,
-      borderWidth: 1,
-      borderColor: palette.border,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontFamily: 'Inter_500Medium',
-      fontSize: 14,
-      color: palette.ink,
     },
     footer: {
       paddingTop: 4,

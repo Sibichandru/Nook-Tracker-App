@@ -2,8 +2,7 @@ import {
   BottomSheetBackdrop,
   type BottomSheetBackdropProps,
   BottomSheetModal,
-  BottomSheetTextInput,
-  BottomSheetView,
+  BottomSheetScrollView,
 } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
 import {
@@ -17,6 +16,8 @@ import {
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
+import { SHEET_MAX_HEIGHT_RATIO, SheetHeader } from '@/components/ui/SheetHeader';
+import { TextField } from '@/components/ui/TextField';
 import { sanitizeAmountText } from '@/lib/domain/currency';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
@@ -111,7 +112,7 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
     );
 
     const maxSheetHeight = useMemo(
-      () => windowHeight * 0.85,
+      () => windowHeight * SHEET_MAX_HEIGHT_RATIO,
       [windowHeight],
     );
 
@@ -130,21 +131,22 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
         handleIndicatorStyle={{ backgroundColor: palette.borderStrong }}
         keyboardBehavior="interactive"
       >
-        <BottomSheetView style={styles.container}>
-          <Text style={styles.title}>{title}</Text>
+        {/* Scrolls when content is taller than the sheet's max height. */}
+        <BottomSheetScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+        >
+          <SheetHeader title={title} />
 
-          <View style={styles.field}>
-            <Text style={styles.label}>AMOUNT</Text>
-            <BottomSheetTextInput
-              keyboardType="decimal-pad"
-              value={amountText}
-              onChangeText={(s) => setAmountText(sanitizeAmountText(s))}
-              placeholder="₹0"
-              placeholderTextColor={palette.inkSoft}
-              style={styles.input}
-              autoFocus
-            />
-          </View>
+          <TextField
+            label="Amount"
+            amount
+            keyboardType="decimal-pad"
+            value={amountText}
+            onChangeText={(s) => setAmountText(sanitizeAmountText(s))}
+            placeholder="₹0"
+            autoFocus
+          />
 
           {amountProblem ? (
             <Text style={styles.hint}>{amountProblem}</Text>
@@ -154,7 +156,7 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
             {existing ? (
               <Button
                 label="Remove budget"
-                variant="secondary"
+                variant="danger"
                 onPress={() => void run(handleDelete)}
                 loading={busy}
                 fullWidth
@@ -170,7 +172,7 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
               disabled={!!amountProblem}
             />
           </View>
-        </BottomSheetView>
+        </BottomSheetScrollView>
       </BottomSheetModal>
     );
   },
@@ -183,34 +185,6 @@ function makeStyles(palette: Palette) {
       paddingTop: 6,
       paddingBottom: 18,
       gap: 18,
-    },
-    title: {
-      fontFamily: 'DMSerifDisplay_400Regular',
-      fontSize: 22,
-      color: palette.ink,
-      letterSpacing: -0.4,
-      paddingHorizontal: 4,
-    },
-    field: {
-      gap: 6,
-    },
-    label: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 11,
-      letterSpacing: 0.5,
-      color: palette.inkMuted,
-      paddingHorizontal: 4,
-    },
-    input: {
-      backgroundColor: palette.surfaceAlt,
-      borderWidth: 1,
-      borderColor: palette.border,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 14,
-      fontFamily: 'DMSerifDisplay_400Regular',
-      fontSize: 24,
-      color: palette.ink,
     },
     hint: {
       fontFamily: 'Inter_400Regular',

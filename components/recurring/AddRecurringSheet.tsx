@@ -2,8 +2,7 @@ import {
   BottomSheetBackdrop,
   type BottomSheetBackdropProps,
   BottomSheetModal,
-  BottomSheetTextInput,
-  BottomSheetView,
+  BottomSheetScrollView,
 } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
 import {
@@ -26,10 +25,13 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { IconCircle } from '@/components/ui/IconCircle';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { SHEET_MAX_HEIGHT_RATIO, SheetHeader } from '@/components/ui/SheetHeader';
+import { TextField } from '@/components/ui/TextField';
 import {
   categoryColor,
   categoryIcon,
 } from '@/components/ui/categoryVisuals';
+import { THEME, withAlpha } from '@/constants/theme';
 import { toISODate } from '@/lib/domain/dates';
 import { sanitizeAmountText } from '@/lib/domain/currency';
 import { useStore } from '@/lib/store';
@@ -151,7 +153,7 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
     );
 
     const maxSheetHeight = useMemo(
-      () => windowHeight * 0.95,
+      () => windowHeight * SHEET_MAX_HEIGHT_RATIO,
       [windowHeight],
     );
 
@@ -178,35 +180,32 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
         handleIndicatorStyle={{ backgroundColor: palette.borderStrong }}
         keyboardBehavior="interactive"
       >
-        <BottomSheetView style={styles.container}>
-          <Text style={styles.title}>New recurring expense</Text>
+        {/* Scrolls when content is taller than the sheet's max height. */}
+        <BottomSheetScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+        >
+          <SheetHeader title="New recurring expense" />
 
           <View style={styles.body}>
-            <View style={styles.field}>
-              <Text style={styles.label}>AMOUNT</Text>
-              <BottomSheetTextInput
-                keyboardType="decimal-pad"
-                value={amountText}
-                onChangeText={(s) => setAmountText(sanitizeAmountText(s))}
-                placeholder="₹0"
-                placeholderTextColor={palette.inkSoft}
-                style={styles.amountInput}
-              />
-            </View>
+            <TextField
+              label="Amount"
+              amount
+              keyboardType="decimal-pad"
+              value={amountText}
+              onChangeText={(s) => setAmountText(sanitizeAmountText(s))}
+              placeholder="₹0"
+            />
+
+            <TextField
+              label="Merchant"
+              value={merchant}
+              onChangeText={setMerchant}
+              placeholder="e.g. Airtel, Netflix"
+            />
 
             <View style={styles.field}>
-              <Text style={styles.label}>MERCHANT</Text>
-              <BottomSheetTextInput
-                value={merchant}
-                onChangeText={setMerchant}
-                placeholder="e.g. Airtel, Netflix"
-                placeholderTextColor={palette.inkSoft}
-                style={styles.input}
-              />
-            </View>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>CATEGORY</Text>
+              <Text style={styles.label}>Category</Text>
               <View style={styles.categoryGrid}>
                 {categories.map((c) => {
                   const selected = c.id === categoryId;
@@ -215,13 +214,14 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
                       key={c.id}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
+                      accessibilityLabel={c.name}
                       onPress={() => setCategoryId(c.id)}
                       style={[
                         styles.categoryTile,
                         {
                           borderColor: selected ? c.color : palette.border,
                           backgroundColor: selected
-                            ? `${c.color}22`
+                            ? withAlpha(c.color, 0.13)
                             : palette.surfaceAlt,
                           borderWidth: selected ? 1.5 : 1,
                         },
@@ -230,9 +230,13 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
                       <IconCircle
                         name={categoryIcon(c)}
                         color={categoryColor(c)}
-                        size={28}
+                        size={34}
                       />
-                      <Text style={styles.categoryName} numberOfLines={1}>
+                      <Text
+                        style={styles.categoryName}
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.2}
+                      >
                         {c.name}
                       </Text>
                     </Pressable>
@@ -242,7 +246,7 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>PAYMENT METHOD</Text>
+              <Text style={styles.label}>Payment method</Text>
               <SegmentedControl
                 options={[
                   { value: 'cash', label: 'Cash' },
@@ -256,7 +260,7 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>FREQUENCY</Text>
+              <Text style={styles.label}>Frequency</Text>
               <SegmentedControl
                 options={[
                   { value: 'daily', label: 'Daily' },
@@ -270,7 +274,7 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
 
             {frequency === 'weekly' ? (
               <View style={styles.field}>
-                <Text style={styles.label}>ON THESE DAYS</Text>
+                <Text style={styles.label}>On these days</Text>
                 <View style={styles.weekdayRow}>
                   {WEEKDAY_OPTIONS.map((d) => (
                     <Chip
@@ -285,33 +289,23 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
             ) : null}
 
             {frequency === 'monthly' ? (
-              <View style={styles.field}>
-                <Text style={styles.label}>DAY OF MONTH</Text>
-                <BottomSheetTextInput
-                  keyboardType="number-pad"
-                  value={byMonthDayText}
-                  onChangeText={setByMonthDayText}
-                  placeholder="e.g. 2"
-                  placeholderTextColor={palette.inkSoft}
-                  style={styles.input}
-                />
-              </View>
+              <TextField
+                label="Day of month"
+                keyboardType="number-pad"
+                value={byMonthDayText}
+                onChangeText={setByMonthDayText}
+                placeholder="e.g. 2"
+              />
             ) : null}
 
             {frequency !== 'daily' ? (
-              <View style={styles.field}>
-                <Text style={styles.label}>
-                  {frequency === 'weekly' ? 'WEEKS' : 'MONTHS'} BETWEEN REPEATS
-                </Text>
-                <BottomSheetTextInput
-                  keyboardType="number-pad"
-                  value={intervalText}
-                  onChangeText={setIntervalText}
-                  placeholder="1"
-                  placeholderTextColor={palette.inkSoft}
-                  style={styles.input}
-                />
-              </View>
+              <TextField
+                label={`${frequency === 'weekly' ? 'Weeks' : 'Months'} between repeats`}
+                keyboardType="number-pad"
+                value={intervalText}
+                onChangeText={setIntervalText}
+                placeholder="1"
+              />
             ) : null}
           </View>
 
@@ -327,7 +321,7 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
               fullWidth
             />
           </View>
-        </BottomSheetView>
+        </BottomSheetScrollView>
       </BottomSheetModal>
     );
   },
@@ -341,13 +335,6 @@ function makeStyles(palette: Palette) {
       paddingBottom: 18,
       gap: 12,
     },
-    title: {
-      fontFamily: 'DMSerifDisplay_400Regular',
-      fontSize: 22,
-      color: palette.ink,
-      letterSpacing: -0.4,
-      paddingHorizontal: 4,
-    },
     body: {
       paddingTop: 4,
       paddingBottom: 4,
@@ -356,34 +343,14 @@ function makeStyles(palette: Palette) {
     field: {
       gap: 6,
     },
+    // Same look as TextField's label, for the groups that aren't text inputs.
     label: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 11,
+      fontFamily: THEME.font.semibold,
+      fontSize: THEME.fontSize.xs,
       letterSpacing: 0.5,
+      textTransform: 'uppercase',
       color: palette.inkMuted,
-      paddingHorizontal: 4,
-    },
-    input: {
-      backgroundColor: palette.surfaceAlt,
-      borderWidth: 1,
-      borderColor: palette.border,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontFamily: 'Inter_500Medium',
-      fontSize: 14,
-      color: palette.ink,
-    },
-    amountInput: {
-      backgroundColor: palette.surfaceAlt,
-      borderWidth: 1,
-      borderColor: palette.border,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 14,
-      fontFamily: 'DMSerifDisplay_400Regular',
-      fontSize: 24,
-      color: palette.ink,
+      paddingHorizontal: THEME.space.xs,
     },
     weekdayRow: {
       flexDirection: 'row',
@@ -397,20 +364,22 @@ function makeStyles(palette: Palette) {
       // No `gap` here — space-between handles horizontal distribution.
       // Combining gap + space-between + percent widths makes 4 tiles
       // overflow and wrap to 3 per row, doubling the section height.
-      rowGap: 8,
+      rowGap: 10,
     },
+    // Tile and label match StepCategory's.
     categoryTile: {
-      width: '23%',
+      width: '23.5%',
       aspectRatio: 1,
-      borderRadius: 12,
+      borderRadius: THEME.radius.lg,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 4,
-      padding: 4,
+      gap: 6,
+      paddingHorizontal: THEME.space.xs,
+      paddingVertical: THEME.space.sm,
     },
     categoryName: {
-      fontFamily: 'Inter_500Medium',
-      fontSize: 10,
+      fontFamily: THEME.font.medium,
+      fontSize: THEME.fontSize.xs,
       color: palette.ink,
       textAlign: 'center',
     },
