@@ -73,6 +73,6 @@ The home page, privacy policy and account-deletion page are served free from Fir
 
 ## Before you publish
 
-- [ ] Make sure both docs are on the repo's default branch. The in-app links point at `main`.
+- [ ] Redeploy the hosted pages (`npx firebase-tools deploy --only hosting`) after any edit to the privacy policy or deletion page. The in-app links point at the hosted pages.
 - [ ] Confirm the free plan's 3,000 daily active user cap is acceptable.
 - [ ] Add the Play app signing fingerprints to Firebase.
