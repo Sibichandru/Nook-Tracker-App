@@ -89,6 +89,75 @@ check('csv: text starting with a carriage return or an apostrophe survives a rou
   assert.equal(rows[0].note, '\rline two, with comma');
 });
 
+const cat = (id: string, name: string, custom = false) => ({
+  id, name, icon: 'tag', color: '#000', custom,
+}) as unknown as import('../../types.ts').Category;
+
+const roundTrip = (rows: ImportedExpense[], cats = new Map<string, never>()) =>
+  expensesFromCSV(expensesToCSV(rows as unknown as Expense[], cats), []);
+
+check('csv: leading and trailing spaces in merchant and note survive a round trip', () => {
+  const back = roundTrip([row({ merchant: '  Cafe  ', note: ' two spaces ' })]).valid[0];
+  assert.equal(back.merchant, '  Cafe  ');
+  assert.equal(back.note, ' two spaces ');
+});
+
+check('csv: a tag containing | survives, and older unescaped tag lists still import', () => {
+  assert.deepEqual(roundTrip([row({ tags: ['a|b', 'c\\d', 'e'] })]).valid[0].tags, ['a|b', 'c\\d', 'e']);
+  const old = 'date,amount,tags\n2026-12-01,5,food|trip\n';
+  assert.deepEqual(expensesFromCSV(old, []).valid[0].tags, ['food', 'trip']);
+});
+
+check('csv: duplicate category names resolve to the built-in, else the first', () => {
+  const custom = cat('c1', 'Food', true);
+  const builtin = cat('b1', 'food');
+  const csv = 'date,amount,category\n2026-12-01,5,Food\n';
+  assert.equal(expensesFromCSV(csv, [custom, builtin]).valid[0].categoryId, 'b1');
+  assert.equal(expensesFromCSV(csv, [cat('c1', 'Food', true), cat('c2', 'Food', true)]).valid[0].categoryId, 'c1');
+});
+
+check('csv: impossible dates are rejected with a row error', () => {
+  const csv = 'date,amount\n2026-13-45,5\n2026-02-30,5\n2026-02-28,5\n';
+  const r = expensesFromCSV(csv, []);
+  assert.equal(r.valid.length, 1);
+  assert.deepEqual(r.invalid.map((e) => e.row), [2, 3]);
+  assert.match(r.invalid[0].reason, /Invalid date "2026-13-45"/);
+});
+
+check('csv: amounts round to 2 decimals; zero, negative and non-numeric are still rejected', () => {
+  const csv = 'date,amount\n2026-12-01,12.345\n2026-12-01,0\n2026-12-01,-3\n2026-12-01,abc\n';
+  const r = expensesFromCSV(csv, []);
+  assert.deepEqual(r.valid.map((v) => v.amount), [12.35]);
+  assert.deepEqual(r.invalid.map((e) => e.row), [3, 4, 5]);
+});
+
+check('csv: error row numbers match file lines despite blank lines and multi-line cells', () => {
+  const csv = '\ndate,amount,note\n\n2026-12-01,5,"a\nb"\n\n2026-12-01,bad,x\n';
+  const r = expensesFromCSV(csv, []);
+  assert.equal(r.valid.length, 1);
+  assert.deepEqual(r.invalid.map((e) => e.row), [7]);
+});
+
+check('csv: export then import returns the same data for awkward values', () => {
+  const awkward = [
+    '  lead', 'trail  ', 'two\nlines', 'say "hi"', 'a,b', '🙂 café', '=SUM(A1)', '+1', '-x',
+    '@me', "'quoted", '\tTab', 'x|y', 'back\\slash', 'a\r\nb', '"', ',', '',
+  ];
+  const rows: ImportedExpense[] = awkward.map((v, i) =>
+    row({
+      type: i % 2 ? 'income' : 'expense',
+      amount: 10 + i + 0.25,
+      merchant: v || null,
+      note: v || null,
+      tags: v.trim() ? [v.trim(), 'plain'] : [],
+      time: '10:00',
+    }),
+  );
+  const back = roundTrip(rows);
+  assert.deepEqual(back.invalid, []);
+  assert.deepEqual(back.valid, rows.map((r) => ({ ...r, categoryId: 'uncategorized' })));
+});
+
 check('sanitizeAmountText: keeps digits, one dot, 2 decimals, 8 integer digits', () => {
   const cases: [string, string][] = [
     ['12.50', '12.50'],

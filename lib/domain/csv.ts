@@ -14,6 +14,8 @@ import type {
   TxnType,
 } from '@/lib/types';
 
+import { parseISODate, toISODate } from './dates.ts';
+
 const HEADER = [
   'id',
   'date',
@@ -43,6 +45,31 @@ function csvEscape(raw: string | null): string {
   return value;
 }
 
+// Tags are joined with '|'. Tag escaping rule: inside a tag, '\\' becomes '\\\\'
+// and '|' becomes '\\|'. On import a backslash only escapes '\\' or '|'; any
+// other backslash stays literal, and a tag with neither character is written
+// unchanged, so exports made before this rule still import the same.
+const escapeTag = (t: string): string => t.replace(/[\\|]/g, '\\$&');
+
+function splitTags(raw: string): string[] {
+  const tags: string[] = [];
+  let buf = '';
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (ch === '\\' && (raw[i + 1] === '\\' || raw[i + 1] === '|')) {
+      buf += raw[i + 1];
+      i += 1;
+    } else if (ch === '|') {
+      tags.push(buf);
+      buf = '';
+    } else {
+      buf += ch;
+    }
+  }
+  tags.push(buf);
+  return tags;
+}
+
 export function expensesToCSV(
   expenses: Expense[],
   categoriesById: Map<string, Category>,
@@ -60,7 +87,7 @@ export function expensesToCSV(
       csvEscape(e.merchant),
       e.paymentMethod,
       csvEscape(e.note),
-      csvEscape(e.tags.join('|')),
+      csvEscape(e.tags.map(escapeTag).join('|')),
       e.source,
       e.status,
     ].join(',');
@@ -188,12 +215,15 @@ function parseCSVLine(line: string): string[] | null {
 
 /**
  * Split a CSV blob into logical lines, respecting newlines inside quoted
- * fields. Handles both LF and CRLF.
+ * fields. Handles LF, CRLF and CR. Blank lines are dropped, but each line
+ * keeps its 1-based physical line number in the file so error rows match it.
  */
-function splitCSVLines(csv: string): string[] {
-  const lines: string[] = [];
+function splitCSVLines(csv: string): { text: string; row: number }[] {
+  const lines: { text: string; row: number }[] = [];
   let buf = '';
   let inQuotes = false;
+  let row = 1;
+  let startRow = 1;
   for (let i = 0; i < csv.length; i += 1) {
     const ch = csv[i];
     if (ch === '"') {
@@ -203,15 +233,23 @@ function splitCSVLines(csv: string): string[] {
       buf += ch;
       continue;
     }
-    if (!inQuotes && (ch === '\n' || ch === '\r')) {
-      if (ch === '\r' && csv[i + 1] === '\n') i += 1;
-      if (buf.length > 0) lines.push(buf);
+    if (ch === '\n' || ch === '\r') {
+      const crlf = ch === '\r' && csv[i + 1] === '\n';
+      row += 1;
+      if (inQuotes) {
+        buf += crlf ? '\r\n' : ch;
+        if (crlf) i += 1;
+        continue;
+      }
+      if (crlf) i += 1;
+      if (buf.length > 0) lines.push({ text: buf, row: startRow });
       buf = '';
+      startRow = row;
       continue;
     }
     buf += ch;
   }
-  if (buf.length > 0) lines.push(buf);
+  if (buf.length > 0) lines.push({ text: buf, row: startRow });
   return lines;
 }
 
@@ -229,9 +267,9 @@ export function expensesFromCSV(
   const lines = splitCSVLines(csv);
   if (lines.length === 0) return result;
 
-  const header = parseCSVLine(lines[0]);
+  const header = parseCSVLine(lines[0].text);
   if (!header) {
-    result.invalid.push({ row: 1, reason: 'Malformed header line' });
+    result.invalid.push({ row: lines[0].row, reason: 'Malformed header line' });
     return result;
   }
   const colIndex: Record<string, number> = {};
@@ -243,38 +281,47 @@ export function expensesFromCSV(
   // has a sensible fallback. If those two columns are missing, refuse.
   if (colIndex.date === undefined || colIndex.amount === undefined) {
     result.invalid.push({
-      row: 1,
+      row: lines[0].row,
       reason: 'Missing required column: date or amount',
     });
     return result;
   }
 
   const catByName = new Map<string, Category>();
-  categories.forEach((c) => catByName.set(c.name.trim().toLowerCase(), c));
+  // Same name twice (e.g. a custom "Food" next to the built-in): the built-in
+  // wins, otherwise the first in the list. Never the last one silently.
+  categories.forEach((c) => {
+    const key = c.name.trim().toLowerCase();
+    const have = catByName.get(key);
+    if (!have || (have.custom && !c.custom)) catByName.set(key, c);
+  });
 
   for (let li = 1; li < lines.length; li += 1) {
-    const rowNum = li + 1;
-    const fields = parseCSVLine(lines[li]);
+    const rowNum = lines[li].row;
+    const fields = parseCSVLine(lines[li].text);
     if (!fields) {
       result.invalid.push({ row: rowNum, reason: 'Malformed CSV (unterminated quote?)' });
       continue;
     }
-    const get = (col: string): string => {
+    // Free text (merchant, note) is kept as written, spaces included; every
+    // other cell is trimmed so stray spaces in numbers, dates and enums are fine.
+    const get = (col: string, keepSpaces = false): string => {
       const idx = colIndex[col];
       if (idx === undefined || idx >= fields.length) return '';
-      const v = fields[idx].trim();
+      const v = keepSpaces ? fields[idx] : fields[idx].trim();
       return v[0] === "'" && FORMULA_START.test(v.slice(1)) ? v.slice(1) : v;
     };
 
     const rawAmount = get('amount');
-    const amount = parseFloat(rawAmount.replace(/,/g, ''));
+    // Zero, negative, non-numeric (and anything that rounds to 0) is a row error.
+    const amount = Math.round(parseFloat(rawAmount.replace(/,/g, '')) * 100) / 100;
     if (!Number.isFinite(amount) || amount <= 0) {
       result.invalid.push({ row: rowNum, reason: `Invalid amount "${rawAmount}"` });
       continue;
     }
 
     const date = get('date');
-    if (!DATE_RE.test(date)) {
+    if (!DATE_RE.test(date) || toISODate(parseISODate(date)) !== date) {
       result.invalid.push({ row: rowNum, reason: `Invalid date "${date}" (expected YYYY-MM-DD)` });
       continue;
     }
@@ -300,12 +347,11 @@ export function expensesFromCSV(
       : undefined;
     const categoryId = matchedCategory ? matchedCategory.id : 'uncategorized';
 
-    const merchant = get('merchant') || null;
-    const note = get('note') || null;
+    const merchant = get('merchant', true) || null;
+    const note = get('note', true) || null;
     const tagsRaw = get('tags');
     const tags = tagsRaw
-      ? tagsRaw
-          .split('|')
+      ? splitTags(tagsRaw)
           .map((t) => t.trim())
           .filter((t) => t.length > 0)
       : [];

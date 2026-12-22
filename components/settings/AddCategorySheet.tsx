@@ -74,6 +74,7 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
     const sheetRef = useRef<BottomSheetModal>(null);
     const { height: windowHeight } = useWindowDimensions();
     const addCategory = useStore((s) => s.addCategory);
+    const categories = useStore((s) => s.categories);
 
     const [name, setName] = useState('');
     const [icon, setIcon] = useState<PIconName>('wallet');
@@ -95,8 +96,12 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
 
     const [busy, run] = useBusy();
 
+    const taken = categories.some(
+      (c) => c.name.trim().toLowerCase() === name.trim().toLowerCase(),
+    );
+
     const handleSave = async () => {
-      if (!name.trim()) return;
+      if (!name.trim() || taken) return;
       await addCategory({
         name: name.trim(),
         icon,
@@ -151,6 +156,9 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
                 onChangeText={setName}
                 style={styles.input}
               />
+              {taken && name.trim() ? (
+                <Text style={styles.error}>You already have a category with that name.</Text>
+              ) : null}
             </View>
 
             <View style={styles.section}>
@@ -207,7 +215,7 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
               icon="check"
               onPress={() => void run(handleSave)}
               loading={busy}
-              disabled={!name.trim()}
+              disabled={!name.trim() || taken}
               fullWidth
             />
           </View>
@@ -266,6 +274,12 @@ function makeStyles(palette: Palette) {
       fontFamily: 'Inter_500Medium',
       fontSize: 14,
       color: palette.ink,
+    },
+    error: {
+      fontFamily: 'Inter_500Medium',
+      fontSize: 12,
+      color: palette.negative,
+      paddingHorizontal: 4,
     },
     iconGrid: {
       flexDirection: 'row',
