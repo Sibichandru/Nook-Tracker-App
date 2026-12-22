@@ -27,6 +27,9 @@ export async function getDatabase(): Promise<SQLiteDatabase> {
   if (!openingPromise) {
     openingPromise = (async () => {
       const db = await openDatabaseAsync(DB_NAME);
+      // WAL: commits sync once instead of several times. Stored in the file,
+      // so not a migration; `synchronous` stays at its default for durability.
+      await db.execAsync('PRAGMA journal_mode = WAL;');
       await ensureSchemaVersionTable(db);
       await runMigrations(db);
       await seedIfNeeded(db);

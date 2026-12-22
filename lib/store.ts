@@ -4,6 +4,7 @@
  * Architecture:
  *   - One flat store. No slices — kept intentionally simple.
  *   - Actions call repositories first, then update local state on success.
+ *     `updateSettings` is the exception: state first, then the write.
  *   - `hydrate()` runs once on app start (gated in app/_layout.tsx); after
  *     that, every read is from this store, every write goes here first.
  *   - UI state (active chart / period / category filter) lives alongside
@@ -63,6 +64,12 @@ type StoreActions = {
     patch: Partial<Omit<Expense, 'id' | 'createdAt'>>,
   ) => Promise<void>;
   deleteExpense: (id: string) => Promise<void>;
+  /**
+   * Inserts rows in one transaction, then updates state once. All or none:
+   * if the insert fails nothing is stored, state is unchanged and the error
+   * propagates. Rows go ahead of existing ones with the same date and time.
+   */
+  insertExpenses: (rows: ImportedExpense[]) => Promise<Expense[]>;
   /**
    * Inserts CSV rows in one transaction, skipping rows that already exist
    * (same date, time, amount, type and merchant).
@@ -222,6 +229,9 @@ const withCursors = (
 /** Tail of the serialised engine runs; see `runRecurringEngine`. */
 let engineRun: Promise<void> = Promise.resolve();
 
+/** Tail of the serialised settings writes; see `updateSettings`. */
+let settingsWrite: Promise<void> = Promise.resolve();
+
 export const useStore = create<StoreState & StoreActions>((set, get) => ({
   hydrated: false,
   expenses: [],
@@ -327,15 +337,15 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
     await ExpensesRepo.delete(id);
     set((s) => ({ expenses: s.expenses.filter((e) => e.id !== id) }));
   },
+  insertExpenses: async (rows) => {
+    if (rows.length === 0) return [];
+    const created = await ExpensesRepo.createMany(rows);
+    set((s) => ({ expenses: [...created, ...s.expenses].sort(sortExpenses) }));
+    return created;
+  },
   importExpenses: async (rows) => {
     const { fresh, skipped } = dedupeImport(rows, get().expenses);
-    if (fresh.length === 0) return { added: 0, skipped };
-    const db = await getDatabase();
-    const created: Expense[] = [];
-    await db.withTransactionAsync(async () => {
-      for (const row of fresh) created.push(await ExpensesRepo.create(row));
-    });
-    set((s) => ({ expenses: [...created, ...s.expenses].sort(sortExpenses) }));
+    const created = await get().insertExpenses(fresh);
     return { added: created.length, skipped };
   },
   confirmExpense: async (id, patch) => {
@@ -446,8 +456,26 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
   },
 
   updateSettings: async (patch) => {
-    const next = await SettingsRepo.update(patch);
-    set({ settings: next });
+    // State first so controls move at once; callers that await still see the
+    // new value afterwards.
+    set((s) => ({ settings: { ...s.settings, ...patch } }));
+    // Writes run one after another and each writes the settings current when
+    // it starts, so the last write holds every change made before it.
+    const write = settingsWrite
+      .catch(() => {})
+      .then(() => SettingsRepo.save(get().settings));
+    settingsWrite = write;
+    try {
+      await write;
+    } catch (e) {
+      // Re-read rather than restore a snapshot. Skipped when a later change
+      // has started: its write carries this change too, and settles the row
+      // (or re-reads itself if it fails). A failed read keeps the original
+      // error the one reported.
+      const stored = await SettingsRepo.get().catch(() => null);
+      if (stored && settingsWrite === write) set({ settings: stored });
+      throw e;
+    }
   },
 
   setFilters: (patch) =>

@@ -60,42 +60,65 @@ function safeParseStringArray(s: string): string[] {
 
 type SqlParam = string | number | null;
 
-export const ExpensesRepo = {
-  async create(
-    input: Omit<Expense, 'id' | 'createdAt' | 'updatedAt'>,
-  ): Promise<Expense> {
-    const db = await getDatabase();
-    const now = new Date().toISOString();
-    const expense: Expense = {
-      ...input,
-      id: randomUUID(),
-      createdAt: now,
-      updatedAt: now,
-    };
-    await db.runAsync(
-      `INSERT INTO expenses
+type NewExpense = Omit<Expense, 'id' | 'createdAt' | 'updatedAt'>;
+
+const INSERT_SQL = `INSERT INTO expenses
          (id, amount, type, category_id, merchant, payment_method, note,
           tags, date, time, source, status, recurring_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        expense.id,
-        expense.amount,
-        expense.type,
-        expense.categoryId,
-        expense.merchant,
-        expense.paymentMethod,
-        expense.note,
-        JSON.stringify(expense.tags),
-        expense.date,
-        expense.time,
-        expense.source,
-        expense.status,
-        expense.recurringId,
-        expense.createdAt,
-        expense.updatedAt,
-      ],
-    );
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+
+const withIdentity = (input: NewExpense): Expense => {
+  const now = new Date().toISOString();
+  return { ...input, id: randomUUID(), createdAt: now, updatedAt: now };
+};
+
+const insertParams = (e: Expense): SqlParam[] => [
+  e.id,
+  e.amount,
+  e.type,
+  e.categoryId,
+  e.merchant,
+  e.paymentMethod,
+  e.note,
+  JSON.stringify(e.tags),
+  e.date,
+  e.time,
+  e.source,
+  e.status,
+  e.recurringId,
+  e.createdAt,
+  e.updatedAt,
+];
+
+export const ExpensesRepo = {
+  async create(input: NewExpense): Promise<Expense> {
+    const db = await getDatabase();
+    const expense = withIdentity(input);
+    await db.runAsync(INSERT_SQL, insertParams(expense));
     return expense;
+  },
+
+  /**
+   * Inserts every row in one transaction, in order, through one prepared
+   * statement. All or none: if a row fails, the transaction rolls back and
+   * the error propagates.
+   */
+  async createMany(inputs: NewExpense[]): Promise<Expense[]> {
+    const db = await getDatabase();
+    const created: Expense[] = [];
+    await db.withTransactionAsync(async () => {
+      const statement = await db.prepareAsync(INSERT_SQL);
+      try {
+        for (const input of inputs) {
+          const expense = withIdentity(input);
+          await statement.executeAsync(insertParams(expense));
+          created.push(expense);
+        }
+      } finally {
+        await statement.finalizeAsync();
+      }
+    });
+    return created;
   },
 
   async get(id: string): Promise<Expense | null> {

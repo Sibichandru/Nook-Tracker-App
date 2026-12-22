@@ -38,14 +38,15 @@ export const SettingsRepo = {
     }
   },
 
-  async update(patch: Partial<Settings>): Promise<Settings> {
-    const current = await SettingsRepo.get();
-    const next: Settings = { ...current, ...patch };
+  /**
+   * Writes the whole object. The caller passes settings already merged with
+   * the change, so there's no read-and-parse first.
+   */
+  async save(settings: Settings): Promise<void> {
     const db = await getDatabase();
     await db.runAsync(
-      'UPDATE settings SET value = ? WHERE key = ?',
-      [JSON.stringify(next), KEY],
+      'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
+      [KEY, JSON.stringify(settings)],
     );
-    return next;
   },
 };

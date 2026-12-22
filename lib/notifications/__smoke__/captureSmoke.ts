@@ -10,7 +10,12 @@
 import { strict as assert } from 'node:assert';
 
 import { effectivePackages, SMS_PACKAGES } from '../allowlist.ts';
-import { rejectRecord, remainingQueue } from '../queue.ts';
+import {
+  captureKey,
+  freshCaptures,
+  rejectRecord,
+  remainingQueue,
+} from '../queue.ts';
 
 const checks: { name: string; run: () => void }[] = [];
 const check = (name: string, run: () => void) => checks.push({ name, run });
@@ -120,6 +125,64 @@ check('rejectRecord: keeps reason and package, drops the text', () => {
 
 check('rejectRecord: unreadable line has no package', () => {
   assert.equal(rejectRecord('json_parse', 'not json'), 'reason=json_parse pkg=unknown');
+});
+
+// ── duplicate captures ───────────────────────────────────────────────────
+// A failure here means a drain pass inserts the same payment twice, or drops
+// a genuinely new one.
+
+const cap = (time: string, amount: number, merchant = 'Shop') => ({
+  date: '2026-12-01',
+  time,
+  amount,
+  merchant,
+});
+const stored = (
+  source: string,
+  status: string,
+  c: { date: string; time: string; amount: number },
+) => ({ ...c, source, status });
+
+check('captureKey: date, minute and amount; nothing else', () => {
+  const a = cap('09:30', 250, 'Cafe');
+  const b = cap('09:30', 250, 'Grocer');
+  assert.equal(captureKey(a), '2026-12-01|09:30|250');
+  assert.equal(captureKey(a), captureKey(b));
+  assert.notEqual(captureKey(a), captureKey(cap('09:31', 250)));
+  assert.notEqual(captureKey(a), captureKey(cap('09:30', 250.5)));
+});
+
+check('freshCaptures: a row already in the store is skipped', () => {
+  const a = cap('09:30', 250);
+  const b = cap('09:31', 99);
+  assert.deepEqual(
+    freshCaptures([a, b], [stored('notification', 'pending', a)]),
+    [b],
+  );
+});
+
+check('freshCaptures: duplicates inside one batch are dropped, first line kept', () => {
+  const first = cap('09:30', 250, 'First');
+  const twin = cap('09:30', 250, 'Twin');
+  const fresh = freshCaptures([first, twin], []);
+  assert.equal(fresh.length, 1);
+  assert.equal(fresh[0], first);
+});
+
+check('freshCaptures: only notification rows count, rejected ones too', () => {
+  const a = cap('09:30', 250);
+  assert.deepEqual(freshCaptures([a], [stored('manual', 'confirmed', a)]), [a]);
+  assert.deepEqual(freshCaptures([a], [stored('notification', 'rejected', a)]), []);
+});
+
+check('freshCaptures: newest line first, as per-line inserts left the store', () => {
+  // The queue is oldest-first. The store puts a batch ahead of rows with the
+  // same date and time, so the batch must arrive newest-first for same-minute
+  // captures to stay newest-on-top.
+  const a = cap('09:00', 1);
+  const b = cap('09:01', 2);
+  const c = cap('09:01', 3);
+  assert.deepEqual(freshCaptures([a, b, c], []), [c, b, a]);
 });
 
 // ── runner ───────────────────────────────────────────────────────────────

@@ -26,7 +26,7 @@ import {
   type NotificationPayload,
   parseNotification,
 } from './parser';
-import { rejectRecord, remainingQueue } from './queue';
+import { freshCaptures, rejectRecord, remainingQueue } from './queue';
 
 const UTF8 = { encoding: FileSystem.EncodingType.UTF8 };
 
@@ -93,26 +93,14 @@ function isNotificationPayload(v: unknown): v is NotificationPayload {
   );
 }
 
-function alreadyImported(
-  existing: Expense[],
-  candidate: { date: string; time: string; amount: number },
-): boolean {
-  return existing.some(
-    (e) =>
-      e.source === 'notification' &&
-      e.date === candidate.date &&
-      e.time === candidate.time &&
-      e.amount === candidate.amount,
-  );
-}
-
 /**
  * Reads the queue file, processes any captured notifications into pending
  * expenses, then removes exactly the lines it read. Safe to call repeatedly —
  * a no-op when the file is missing, empty, or the platform doesn't expose a
- * queue path. If processing throws, the file is left untouched and the error
- * propagates; lines inserted before the throw are skipped as duplicates on the
- * retry.
+ * queue path. The pass inserts its rows in one transaction: if that fails it
+ * rolls back, the file is left untouched and the error propagates, so the
+ * retry starts clean. If a later step throws after the insert committed, the
+ * retry skips those rows as duplicates.
  *
  * Lines the native service appends mid-pass survive: the file is re-read
  * after processing and only the prefix we processed is cut
@@ -136,11 +124,9 @@ export async function drainNotificationQueue(): Promise<DrainResult> {
 
   const result: DrainResult = { inserted: 0, skipped: 0, invalid: 0 };
   const rejects: string[] = [];
+  const captured: Omit<Expense, 'id' | 'createdAt' | 'updatedAt'>[] = [];
 
-  // Pull live store handles once — the addExpense action updates state on
-  // each call, so re-reading `expenses` between inserts catches any rows we
-  // just added in this same drain pass.
-  const { addExpense, settings } = useStore.getState();
+  const { insertExpenses, settings } = useStore.getState();
   // Same list syncAllowlist wrote to allowlist.json for the native service; if
   // they didn't match, a notification would be captured natively and then
   // silently dropped by the parser.
@@ -176,18 +162,6 @@ export async function drainNotificationQueue(): Promise<DrainResult> {
       continue;
     }
 
-    const currentExpenses = useStore.getState().expenses;
-    if (
-      alreadyImported(currentExpenses, {
-        date: parsed.date,
-        time: parsed.time,
-        amount: parsed.amount,
-      })
-    ) {
-      result.skipped += 1;
-      continue;
-    }
-
     // Compose the full raw notification text as the note so the user has the
     // exact wording the parser saw. Useful when the heuristics miss a
     // merchant or misclassify income vs expense — they can fix the row
@@ -196,7 +170,7 @@ export async function drainNotificationQueue(): Promise<DrainResult> {
       ? `${payload.title}\n${payload.body}`
       : payload.body;
 
-    await addExpense({
+    captured.push({
       amount: parsed.amount,
       type: parsed.type,
       categoryId: 'uncategorized',
@@ -210,8 +184,14 @@ export async function drainNotificationQueue(): Promise<DrainResult> {
       status: 'pending',
       recurringId: null,
     });
-    result.inserted += 1;
   }
+
+  // Nothing above awaits, so the store read here is current at insert time.
+  // One transaction and one state update for the whole pass.
+  const fresh = freshCaptures(captured, useStore.getState().expenses);
+  result.skipped = captured.length - fresh.length;
+  await insertExpenses(fresh);
+  result.inserted = fresh.length;
 
   await writeRejects(rejects);
 
