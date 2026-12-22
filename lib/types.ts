@@ -85,6 +85,12 @@ export interface RecurringExpense {
   paymentMethod: PaymentMethod;
   note: string | null;
   frequency: Frequency;
+  /** Every N weeks/months (weekly/monthly only; daily is always 1). */
+  intervalCount: number;
+  /** Day of month 1-31 (monthly only); `null` falls back to `startDate`'s day. */
+  byMonthDay: number | null;
+  /** Weekdays 0=Sun..6=Sat (weekly only); `[]` falls back to `startDate`'s weekday. */
+  byWeekDays: number[];
   /** ISO date — `YYYY-MM-DD` */
   startDate: string;
   /** ISO date — `YYYY-MM-DD` */

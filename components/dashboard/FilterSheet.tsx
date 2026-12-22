@@ -5,6 +5,10 @@ import {
   BottomSheetTextInput,
   BottomSheetView,
 } from '@gorhom/bottom-sheet';
+import DateTimePicker, {
+  type DateTimePickerEvent,
+} from '@react-native-community/datetimepicker';
+import { format } from 'date-fns/format';
 import {
   forwardRef,
   useCallback,
@@ -13,7 +17,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -58,6 +62,7 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
     const categories = useStore((s) => s.categories);
     const currentFilters = useStore((s) => s.filters);
     const setFilters = useStore((s) => s.setFilters);
+    const setActivePeriod = useStore((s) => s.setActivePeriod);
 
     // Local draft so user can tweak before applying
     const [draft, setDraft] = useState<Filters>(currentFilters);
@@ -68,6 +73,9 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
       currentFilters.maxAmount?.toString() ?? '',
     );
     const [tagsInput, setTagsInput] = useState(currentFilters.tags.join(', '));
+    const [datePicker, setDatePicker] = useState<'idle' | 'start' | 'end'>(
+      'idle',
+    );
 
     useImperativeHandle(
       ref,
@@ -77,6 +85,7 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
           setMinAmountText(currentFilters.minAmount?.toString() ?? '');
           setMaxAmountText(currentFilters.maxAmount?.toString() ?? '');
           setTagsInput(currentFilters.tags.join(', '));
+          setDatePicker('idle');
           sheetRef.current?.present();
         },
         close: () => sheetRef.current?.dismiss(),
@@ -135,6 +144,7 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
         maxAmount: parseAmount(maxAmountText),
         tags,
       });
+      setActivePeriod(draft.period);
       sheetRef.current?.dismiss();
     };
 
@@ -143,6 +153,21 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
       setMinAmountText('');
       setMaxAmountText('');
       setTagsInput('');
+      setFilters(DEFAULT_FILTERS);
+      setActivePeriod('month');
+    };
+
+    const handleDateChange = (field: 'startDate' | 'endDate') => (
+      e: DateTimePickerEvent,
+      d?: Date,
+    ) => {
+      setDatePicker('idle');
+      if (e.type === 'set' && d) {
+        setDraft((prev) => ({
+          ...prev,
+          [field]: format(d, 'yyyy-MM-dd'),
+        }));
+      }
     };
 
     return (
@@ -174,6 +199,42 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
                 value={draft.period}
                 onChange={(v) => setDraft((d) => ({ ...d, period: v }))}
               />
+              {draft.period === 'custom' ? (
+                <View style={styles.dateRow}>
+                  <Pressable
+                    style={styles.dateCol}
+                    onPress={() => setDatePicker('start')}
+                  >
+                    <Text style={styles.amountLabel}>Start</Text>
+                    <Text style={styles.dateValue}>
+                      {draft.startDate ?? 'Select date'}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.dateCol}
+                    onPress={() => setDatePicker('end')}
+                  >
+                    <Text style={styles.amountLabel}>End</Text>
+                    <Text style={styles.dateValue}>
+                      {draft.endDate ?? 'Select date'}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              {datePicker === 'start' ? (
+                <DateTimePicker
+                  mode="date"
+                  value={draft.startDate ? new Date(draft.startDate) : new Date()}
+                  onChange={handleDateChange('startDate')}
+                />
+              ) : null}
+              {datePicker === 'end' ? (
+                <DateTimePicker
+                  mode="date"
+                  value={draft.endDate ? new Date(draft.endDate) : new Date()}
+                  onChange={handleDateChange('endDate')}
+                />
+              ) : null}
             </Section>
 
             <Section title="Categories" palette={palette}>
@@ -319,6 +380,26 @@ function makeStyles(palette: Palette) {
     amountCol: {
       flex: 1,
       gap: 4,
+    },
+    dateRow: {
+      flexDirection: 'row',
+      gap: 12,
+      marginTop: 10,
+    },
+    dateCol: {
+      flex: 1,
+      gap: 4,
+      backgroundColor: palette.surfaceAlt,
+      borderWidth: 1,
+      borderColor: palette.border,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+    },
+    dateValue: {
+      fontFamily: 'Inter_500Medium',
+      fontSize: 14,
+      color: palette.ink,
     },
     amountLabel: {
       fontFamily: 'Inter_500Medium',

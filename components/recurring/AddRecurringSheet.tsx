@@ -23,6 +23,7 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { IconCircle } from '@/components/ui/IconCircle';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import {
@@ -32,6 +33,16 @@ import {
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Frequency, PaymentMethod } from '@/lib/types';
+
+const WEEKDAY_OPTIONS: { value: number; label: string }[] = [
+  { value: 0, label: 'Sun' },
+  { value: 1, label: 'Mon' },
+  { value: 2, label: 'Tue' },
+  { value: 3, label: 'Wed' },
+  { value: 4, label: 'Thu' },
+  { value: 5, label: 'Fri' },
+  { value: 6, label: 'Sat' },
+];
 
 export type AddRecurringSheetRef = {
   open: () => void;
@@ -55,6 +66,9 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
     const [categoryId, setCategoryId] = useState<string | null>(null);
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
     const [frequency, setFrequency] = useState<Frequency>('monthly');
+    const [intervalText, setIntervalText] = useState('1');
+    const [byMonthDayText, setByMonthDayText] = useState('');
+    const [byWeekDays, setByWeekDays] = useState<number[]>([]);
 
     useImperativeHandle(
       ref,
@@ -65,6 +79,9 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
           setCategoryId(null);
           setPaymentMethod('upi');
           setFrequency('monthly');
+          setIntervalText('1');
+          setByMonthDayText('');
+          setByWeekDays([]);
           sheetRef.current?.present();
         },
         close: () => sheetRef.current?.dismiss(),
@@ -72,10 +89,24 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
       [],
     );
 
+    const intervalCount = Math.max(1, parseInt(intervalText, 10) || 1);
+    const byMonthDay = parseInt(byMonthDayText, 10);
+    const hasValidMonthDay = byMonthDay >= 1 && byMonthDay <= 31;
+
+    const toggleWeekDay = (value: number) => {
+      setByWeekDays((days) =>
+        days.includes(value)
+          ? days.filter((d) => d !== value)
+          : [...days, value],
+      );
+    };
+
     const handleSave = async () => {
       const amount = parseFloat(amountText.replace(/[^0-9.]/g, ''));
       if (isNaN(amount) || amount <= 0) return;
       if (!categoryId || !merchant.trim()) return;
+      if (frequency === 'monthly' && !hasValidMonthDay) return;
+      if (frequency === 'weekly' && byWeekDays.length === 0) return;
 
       const today = isoToday();
       await addRecurring({
@@ -86,6 +117,9 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
         paymentMethod,
         note: null,
         frequency,
+        intervalCount: frequency === 'daily' ? 1 : intervalCount,
+        byMonthDay: frequency === 'monthly' ? byMonthDay : null,
+        byWeekDays: frequency === 'weekly' ? byWeekDays : [],
         startDate: today,
         nextOccurrence: today,
         lastGenerated: null,
@@ -119,7 +153,9 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
     const canSave = !!(
       categoryId &&
       merchant.trim() &&
-      parseFloat(amountText) > 0
+      parseFloat(amountText) > 0 &&
+      (frequency !== 'monthly' || hasValidMonthDay) &&
+      (frequency !== 'weekly' || byWeekDays.length > 0)
     );
 
     return (
@@ -221,6 +257,52 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
                 onChange={(v: Frequency) => setFrequency(v)}
               />
             </View>
+
+            {frequency === 'weekly' ? (
+              <View style={styles.field}>
+                <Text style={styles.label}>ON THESE DAYS</Text>
+                <View style={styles.weekdayRow}>
+                  {WEEKDAY_OPTIONS.map((d) => (
+                    <Chip
+                      key={d.value}
+                      label={d.label}
+                      active={byWeekDays.includes(d.value)}
+                      onPress={() => toggleWeekDay(d.value)}
+                    />
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {frequency === 'monthly' ? (
+              <View style={styles.field}>
+                <Text style={styles.label}>DAY OF MONTH</Text>
+                <BottomSheetTextInput
+                  keyboardType="number-pad"
+                  value={byMonthDayText}
+                  onChangeText={setByMonthDayText}
+                  placeholder="e.g. 2"
+                  placeholderTextColor={palette.inkSoft}
+                  style={styles.input}
+                />
+              </View>
+            ) : null}
+
+            {frequency !== 'daily' ? (
+              <View style={styles.field}>
+                <Text style={styles.label}>
+                  EVERY N {frequency === 'weekly' ? 'WEEK(S)' : 'MONTH(S)'}
+                </Text>
+                <BottomSheetTextInput
+                  keyboardType="number-pad"
+                  value={intervalText}
+                  onChangeText={setIntervalText}
+                  placeholder="1"
+                  placeholderTextColor={palette.inkSoft}
+                  style={styles.input}
+                />
+              </View>
+            ) : null}
           </View>
 
           <View style={styles.footer}>
@@ -290,6 +372,11 @@ function makeStyles(palette: Palette) {
       fontFamily: 'DMSerifDisplay_400Regular',
       fontSize: 24,
       color: palette.ink,
+    },
+    weekdayRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
     },
     categoryGrid: {
       flexDirection: 'row',

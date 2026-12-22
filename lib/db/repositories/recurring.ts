@@ -18,6 +18,9 @@ type RecurringRow = {
   payment_method: string;
   note: string | null;
   frequency: string;
+  interval_count: number;
+  by_month_day: number | null;
+  by_week_days: string | null;
   start_date: string;
   next_occurrence: string;
   last_generated: string | null;
@@ -35,6 +38,11 @@ const rowToRecurring = (r: RecurringRow): RecurringExpense => ({
   paymentMethod: r.payment_method as PaymentMethod,
   note: r.note,
   frequency: r.frequency as Frequency,
+  intervalCount: r.interval_count,
+  byMonthDay: r.by_month_day,
+  byWeekDays: r.by_week_days
+    ? r.by_week_days.split(',').map(Number)
+    : [],
   startDate: r.start_date,
   nextOccurrence: r.next_occurrence,
   lastGenerated: r.last_generated,
@@ -60,9 +68,9 @@ export const RecurringRepo = {
     await db.runAsync(
       `INSERT INTO recurring_expenses
          (id, amount, type, category_id, merchant, payment_method, note,
-          frequency, start_date, next_occurrence, last_generated, active,
-          created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          frequency, interval_count, by_month_day, by_week_days, start_date,
+          next_occurrence, last_generated, active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         rule.id,
         rule.amount,
@@ -72,6 +80,9 @@ export const RecurringRepo = {
         rule.paymentMethod,
         rule.note,
         rule.frequency,
+        rule.intervalCount,
+        rule.byMonthDay,
+        rule.byWeekDays.length ? rule.byWeekDays.join(',') : null,
         rule.startDate,
         rule.nextOccurrence,
         rule.lastGenerated,
@@ -112,6 +123,11 @@ export const RecurringRepo = {
     if (patch.paymentMethod !== undefined) set('payment_method', patch.paymentMethod);
     if (patch.note !== undefined) set('note', patch.note);
     if (patch.frequency !== undefined) set('frequency', patch.frequency);
+    if (patch.intervalCount !== undefined) set('interval_count', patch.intervalCount);
+    if (patch.byMonthDay !== undefined) set('by_month_day', patch.byMonthDay);
+    if (patch.byWeekDays !== undefined) {
+      set('by_week_days', patch.byWeekDays.length ? patch.byWeekDays.join(',') : null);
+    }
     if (patch.startDate !== undefined) set('start_date', patch.startDate);
     if (patch.nextOccurrence !== undefined) set('next_occurrence', patch.nextOccurrence);
     if (patch.lastGenerated !== undefined) set('last_generated', patch.lastGenerated);

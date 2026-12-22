@@ -41,13 +41,16 @@ export default function DashboardScreen() {
   const deleteExpense = useStore((s) => s.deleteExpense);
   const activePeriod = useStore((s) => s.ui.activePeriod);
   const activeCategoryFilter = useStore((s) => s.ui.activeCategoryFilter);
+  const filters = useStore((s) => s.filters);
 
   const now = new Date();
-  const { start, end } = useMemo(
-    () => rangeFor(activePeriod, now),
+  const { start, end } = useMemo(() => {
+    if (activePeriod === 'custom' && filters.startDate && filters.endDate) {
+      return { start: filters.startDate, end: filters.endDate };
+    }
+    return rangeFor(activePeriod, now);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activePeriod, now.toDateString()],
-  );
+  }, [activePeriod, filters.startDate, filters.endDate, now.toDateString()]);
   const prev = useMemo(
     () => previousRange(activePeriod, now),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,9 +67,33 @@ export default function DashboardScreen() {
         if (activeCategoryFilter && e.categoryId !== activeCategoryFilter) {
           return false;
         }
+        if (
+          filters.categoryIds.length &&
+          !filters.categoryIds.includes(e.categoryId)
+        ) {
+          return false;
+        }
+        if (
+          filters.paymentMethods.length &&
+          !filters.paymentMethods.includes(e.paymentMethod)
+        ) {
+          return false;
+        }
+        if (filters.minAmount !== undefined && e.amount < filters.minAmount) {
+          return false;
+        }
+        if (filters.maxAmount !== undefined && e.amount > filters.maxAmount) {
+          return false;
+        }
+        if (
+          filters.tags.length &&
+          !filters.tags.some((t) => e.tags.includes(t))
+        ) {
+          return false;
+        }
         return true;
       }),
-    [expenses, start, end, activeCategoryFilter],
+    [expenses, start, end, activeCategoryFilter, filters],
   );
 
   const total = useMemo(

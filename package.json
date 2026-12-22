@@ -13,7 +13,8 @@
     "tunnel": "./scripts/dev-tunnel.sh",
     "build:dev:local": "GOOGLE_SERVICES_JSON=$PWD/google-services.json eas build --profile development --platform android --local",
     "build:prod:local": "GOOGLE_SERVICES_JSON=$PWD/google-services.json eas build --profile production --platform android --local",
-    "smoke:parser": "node --experimental-strip-types lib/notifications/__smoke__/parserSmoke.ts"
+    "smoke:parser": "node --experimental-strip-types lib/notifications/__smoke__/parserSmoke.ts",
+    "smoke:recurring": "node --experimental-strip-types lib/domain/__smoke__/recurringSmoke.ts"
   },
   "dependencies": {
     "@expo-google-fonts/dm-serif-display": "^0.4.2",

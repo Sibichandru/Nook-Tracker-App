@@ -17,14 +17,9 @@ import {
   categoryIcon,
 } from '@/components/ui/categoryVisuals';
 import { formatINR } from '@/lib/domain/currency';
+import { describeFrequency } from '@/lib/domain/recurring';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
-
-const FREQUENCY_LABEL: Record<string, string> = {
-  daily: 'Every day',
-  weekly: 'Every week',
-  monthly: 'Every month',
-};
 
 export default function RecurringScreen() {
   const { palette } = useTheme();
@@ -115,8 +110,7 @@ export default function RecurringScreen() {
                   <View style={styles.rowText}>
                     <Text style={styles.merchant}>{r.merchant}</Text>
                     <Text style={styles.meta}>
-                      {formatINR(r.amount)} ·{' '}
-                      {FREQUENCY_LABEL[r.frequency] ?? r.frequency}
+                      {formatINR(r.amount)} · {describeFrequency(r)}
                     </Text>
                     {r.lastGenerated ? (
                       <Text style={styles.lastGen}>
