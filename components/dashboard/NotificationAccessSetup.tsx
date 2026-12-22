@@ -131,7 +131,7 @@ export function NotificationAccessSetup() {
     <Card style={styles.card} padding={0} radius={16} elevation="sm">
       <View style={styles.header}>
         <View style={styles.iconWrap}>
-          <PIcon name="bell" size={18} color={accent.base} strokeWidth={2} />
+          <PIcon name="bell" size={18} color={accent.ink} strokeWidth={2} />
         </View>
         <View style={styles.headerText}>
           <Text style={styles.title}>

@@ -21,7 +21,8 @@
     "smoke:data": "node --experimental-strip-types lib/domain/__smoke__/dataSmoke.ts",
     "smoke:auth": "node --experimental-strip-types lib/domain/__smoke__/authSmoke.ts",
     "smoke:filters": "node --experimental-strip-types lib/domain/__smoke__/filtersSmoke.ts",
-    "smoke:sheet": "node --experimental-strip-types lib/domain/__smoke__/sheetSmoke.ts"
+    "smoke:sheet": "node --experimental-strip-types lib/domain/__smoke__/sheetSmoke.ts",
+    "smoke:theme": "node --experimental-strip-types lib/domain/__smoke__/themeSmoke.ts"
   },
   "dependencies": {
     "@expo-google-fonts/dm-serif-display": "^0.4.2",
