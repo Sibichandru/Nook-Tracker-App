@@ -132,7 +132,7 @@ export default function SettingsScreen() {
           { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
           { text: 'Import', onPress: () => resolve(true) },
         ],
-        { onDismiss: () => resolve(false) },
+        { cancelable: true, onDismiss: () => resolve(false) },
       );
     });
     if (!confirmed) return;
@@ -374,8 +374,8 @@ export default function SettingsScreen() {
           <Row label="Density" palette={palette}>
             <SegmentedControl
               options={[
-                { value: 'compact', label: 'Comfortable' },
-                { value: 'dense', label: 'Compact' },
+                { value: 'compact', label: 'Compact' },
+                { value: 'dense', label: 'Comfortable' },
               ]}
               value={settings.density}
               onChange={handleSetDensity}
