@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Alcove",
+    "name": "Tuckaway",
     "slug": "Nook",
     "version": "1.7.0",
     "orientation": "portrait",
@@ -25,7 +25,7 @@
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
-      "package": "com.sibichandru.alcove"
+      "package": "com.sibichandru.tuckaway"
     },
     "web": {
       "output": "static",

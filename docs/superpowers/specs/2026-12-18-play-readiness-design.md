@@ -174,3 +174,12 @@ Fixed in this pass:
 4. **Privacy policy contact** is the repository's issues page instead of a blank email. Replace with an email if you prefer.
 
 Still open, by design: `INTERNET` stays (dev builds need it); the Web OAuth client ID in `lib/auth.ts` is public by design and was already in the repository; `npm audit` was not run (it would send the dependency list to the registry) — run it yourself before release.
+
+## Addendum 3 — renamed to Tuckaway (2026-12-22)
+
+The owner chose "Tuckaway" over "Alcove". App name is now `Tuckaway` and the app ID is
+`com.sibichandru.tuckaway`. Display strings, export file names and the public docs were updated.
+`slug`, `scheme`, code identifiers, the DB name and storage keys are unchanged. Earlier sections of
+this document and the plan still say "Alcove"; read them as "Tuckaway".
+
+The name was checked by web search for same-name apps only. No trademark search was done.

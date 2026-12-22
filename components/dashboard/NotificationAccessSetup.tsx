@@ -140,8 +140,8 @@ export function NotificationAccessSetup() {
           </Text>
           <Text style={styles.subtitle}>
             {granted
-              ? 'Notification access is on, but this phone can still stop Alcove from listening in the background. These two steps prevent that.'
-              : 'Grant access so Alcove can log expenses from your bank and UPI notifications.'}
+              ? 'Notification access is on, but this phone can still stop Tuckaway from listening in the background. These two steps prevent that.'
+              : 'Grant access so Tuckaway can log expenses from your bank and UPI notifications.'}
           </Text>
         </View>
         <Pressable
@@ -175,7 +175,7 @@ export function NotificationAccessSetup() {
             palette={palette}
             accent={accent.base}
             title="Turn on Notification Access"
-            body="Find Alcove in the list and flip the toggle on. Confirm “Allow” when prompted."
+            body="Find Tuckaway in the list and flip the toggle on. Confirm “Allow” when prompted."
             ctaLabel="Open Notification Access"
             onPress={openPermissionSettings}
           />
@@ -186,7 +186,7 @@ export function NotificationAccessSetup() {
             palette={palette}
             accent={accent.base}
             title="Stop battery optimisation"
-            body="Tap below, switch the list to “All apps”, find Alcove and choose “Don't optimise”."
+            body="Tap below, switch the list to “All apps”, find Tuckaway and choose “Don't optimise”."
             ctaLabel="Open battery settings"
             onPress={requestIgnoreBatteryOptimizations}
           />
@@ -197,7 +197,7 @@ export function NotificationAccessSetup() {
             palette={palette}
             accent={accent.base}
             title="Enable Autostart"
-            body="Turn Autostart on for Alcove, then lock Alcove in the Recents screen (swipe up, long-press Alcove, tap the padlock). Without this the listener never starts."
+            body="Turn Autostart on for Tuckaway, then lock Tuckaway in the Recents screen (swipe up, long-press Tuckaway, tap the padlock). Without this the listener never starts."
             ctaLabel="Open Autostart settings"
             onPress={openAutostartSettings}
           />
@@ -206,7 +206,7 @@ export function NotificationAccessSetup() {
           index={nextStep()}
           palette={palette}
           accent={accent.base}
-          title="Return to Alcove"
+          title="Return to Tuckaway"
           body="This card disappears automatically once capture is set up. Settings → Manage captured apps shows whether it's working."
         />
       </View>

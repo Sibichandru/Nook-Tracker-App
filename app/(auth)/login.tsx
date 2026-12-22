@@ -54,13 +54,13 @@ export default function LoginScreen() {
           <View style={styles.brandIcon}>
             <Text style={styles.brandGlyph}>₹</Text>
           </View>
-          <Text style={styles.brandName}>Alcove</Text>
+          <Text style={styles.brandName}>Tuckaway</Text>
         </View>
 
         <Text style={styles.headline}>Where did{'\n'}the money go?</Text>
 
         <Text style={styles.supporting}>
-          Signing in is optional. Alcove uses your Google name, email and
+          Signing in is optional. Tuckaway uses your Google name, email and
           profile photo to identify your account. Your expenses stay on this
           phone either way.
         </Text>

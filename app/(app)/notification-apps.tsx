@@ -140,7 +140,7 @@ export default function NotificationAppsScreen() {
     try {
       const dir = FileSystem.documentDirectory;
       if (!dir) throw new Error('No document directory available.');
-      const uri = `${dir}alcove-notification-diagnostics.txt`;
+      const uri = `${dir}tuckaway-notification-diagnostics.txt`;
       await FileSystem.writeAsStringAsync(uri, buildDiagnosticsReport(snap), {
         encoding: FileSystem.EncodingType.UTF8,
       });
@@ -149,7 +149,7 @@ export default function NotificationAppsScreen() {
       }
       await Sharing.shareAsync(uri, {
         mimeType: 'text/plain',
-        dialogTitle: 'Alcove notification diagnostics',
+        dialogTitle: 'Tuckaway notification diagnostics',
       });
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e));

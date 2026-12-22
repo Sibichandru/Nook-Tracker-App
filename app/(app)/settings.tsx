@@ -118,7 +118,7 @@ export default function SettingsScreen() {
               const { added, skipped } = await importExpenses(result.valid);
               Alert.alert(
                 'Imported',
-                `${added} added, ${skipped} already in Alcove.`,
+                `${added} added, ${skipped} already in Tuckaway.`,
               );
             } catch (e) {
               Alert.alert(
@@ -152,7 +152,7 @@ export default function SettingsScreen() {
   const handleDeleteAccount = () => {
     Alert.alert(
       'Delete your account?',
-      'This permanently deletes your Alcove account: the name, email, profile photo and ID held for sign-in. Expenses and settings on this phone are not deleted. You may be asked to sign in again to confirm.',
+      'This permanently deletes your Tuckaway account: the name, email, profile photo and ID held for sign-in. Expenses and settings on this phone are not deleted. You may be asked to sign in again to confirm.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -207,7 +207,7 @@ export default function SettingsScreen() {
       if (!allowed) {
         Alert.alert(
           'Notifications are blocked',
-          'Alcove needs notification permission to remind you. Turn it on for Alcove in Android Settings → Apps → Alcove → Notifications.',
+          'Tuckaway needs notification permission to remind you. Turn it on for Tuckaway in Android Settings → Apps → Tuckaway → Notifications.',
         );
         return;
       }
@@ -411,7 +411,7 @@ export default function SettingsScreen() {
             <View style={styles.toggleLabelWrap}>
               <Text style={styles.toggleLabel}>Remind me to review</Text>
               <Text style={styles.toggleHint}>
-                If captured expenses are left unreviewed, Alcove nudges you once,
+                If captured expenses are left unreviewed, Tuckaway nudges you once,
                 about {REMINDER_DELAY_HOURS} hours after you close the app.
                 Never while you&rsquo;re using it.
               </Text>
@@ -633,7 +633,7 @@ export default function SettingsScreen() {
         ) : null}
 
         <Text style={styles.versionLabel}>
-          {`Alcove v${Constants.expoConfig?.version ?? ''} · local-first`}
+          {`Tuckaway v${Constants.expoConfig?.version ?? ''} · local-first`}
         </Text>
       </ScrollView>
     </SafeAreaView>

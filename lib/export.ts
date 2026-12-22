@@ -23,7 +23,7 @@ export async function writeExpensesCSV(
 ): Promise<ExportResult> {
   const csv = expensesToCSV(expenses, categoriesById);
   const date = toISODate(new Date());
-  const filename = `alcove-export-${date}.csv`;
+  const filename = `tuckaway-export-${date}.csv`;
   const dir = FileSystem.documentDirectory;
   if (!dir) {
     throw new Error('No document directory available on this platform.');
@@ -46,7 +46,7 @@ export async function shareFile(uri: string, filename: string): Promise<void> {
   }
   await Sharing.shareAsync(uri, {
     mimeType: 'text/csv',
-    dialogTitle: 'Export Alcove expenses',
+    dialogTitle: 'Export Tuckaway expenses',
     UTI: 'public.comma-separated-values-text',
   });
 }
