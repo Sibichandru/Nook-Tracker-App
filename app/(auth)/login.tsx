@@ -1,4 +1,3 @@
-import { GoogleSigninButton } from '@react-native-google-signin/google-signin';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
@@ -11,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { PRIVACY_POLICY_URL } from '@/constants/links';
 import { ACCENTS } from '@/constants/theme';
@@ -19,7 +19,10 @@ import { type Palette, useTheme } from '@/lib/theme';
 
 export default function LoginScreen() {
   const { palette, effectiveScheme } = useTheme();
-  const styles = useMemo(() => makeStyles(palette), [palette]);
+  const styles = useMemo(
+    () => makeStyles(palette, effectiveScheme === 'dark'),
+    [palette, effectiveScheme],
+  );
 
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,20 +70,26 @@ export default function LoginScreen() {
 
         <View style={styles.spacer} />
 
-        <GoogleSigninButton
-          size={GoogleSigninButton.Size.Wide}
-          color={
-            effectiveScheme === 'dark'
-              ? GoogleSigninButton.Color.Dark
-              : GoogleSigninButton.Color.Light
-          }
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Sign in with Google"
+          accessibilityState={{ disabled: signingIn, busy: signingIn }}
           disabled={signingIn}
           onPress={handleGoogleSignIn}
-          style={styles.googleButton}
-        />
-        {signingIn ? (
-          <ActivityIndicator color={palette.ink} style={styles.spinner} />
-        ) : null}
+          style={({ pressed }) => [
+            styles.googleButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          {signingIn ? (
+            <ActivityIndicator color={styles.googleLabel.color} />
+          ) : (
+            <>
+              <GoogleG />
+              <Text style={styles.googleLabel}>Sign in with Google</Text>
+            </>
+          )}
+        </Pressable>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -110,7 +119,37 @@ export default function LoginScreen() {
   );
 }
 
-function makeStyles(palette: Palette) {
+/** Google's "G" in its standard colours, as its sign-in branding rules require. */
+function GoogleG() {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 18 18">
+      <Path
+        fill="#4285F4"
+        d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"
+      />
+      <Path
+        fill="#34A853"
+        d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"
+      />
+      <Path
+        fill="#FBBC05"
+        d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"
+      />
+      <Path
+        fill="#EA4335"
+        d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"
+      />
+    </Svg>
+  );
+}
+
+function makeStyles(palette: Palette, dark: boolean) {
+  // Google's own button themes: its light button on our dark screen, its dark
+  // button on our light screen, so the main action stands out in both.
+  const google = dark
+    ? { fill: '#FFFFFF', stroke: '#747775', text: '#1F1F1F' }
+    : { fill: '#131314', stroke: '#8E918F', text: '#E3E3E3' };
+
   return StyleSheet.create({
     safe: {
       flex: 1,
@@ -163,13 +202,26 @@ function makeStyles(palette: Palette) {
     spacer: {
       flex: 1,
     },
+    // Same shape as the app's large Button (components/ui/Button.tsx).
     googleButton: {
-      width: '100%',
-      height: 48,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+      minHeight: 54,
+      paddingHorizontal: 20,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: google.stroke,
+      backgroundColor: google.fill,
       marginBottom: 12,
     },
-    spinner: {
-      marginBottom: 12,
+    // ponytail: app font, not the Roboto Medium Google's guideline names; swap if
+    // Google's brand review ever objects.
+    googleLabel: {
+      fontFamily: 'Inter_600SemiBold',
+      fontSize: 16,
+      color: google.text,
     },
     error: {
       fontFamily: 'Inter_400Regular',
