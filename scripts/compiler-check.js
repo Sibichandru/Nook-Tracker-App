@@ -8,6 +8,7 @@ const files = [
   'app/(app)/dashboard.tsx', 'app/(app)/search.tsx', 'components/addTxn/AddTxnSheet.tsx',
   'components/dashboard/PendingRow.tsx', 'components/dashboard/TxnRow.tsx',
   'components/dashboard/TransactionsPane.tsx', 'lib/useBusy.ts',
+  'components/dashboard/PendingTray.tsx', 'lib/auth-context.tsx',
 ];
 let bad = 0;
 for (const rel of files) {

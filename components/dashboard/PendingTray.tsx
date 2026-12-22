@@ -25,6 +25,9 @@ type PendingTrayProps = {
 const VISIBLE_ROW_COUNT = 4;
 const APPROX_ROW_HEIGHT = 55;
 const MAX_LIST_HEIGHT = VISIBLE_ROW_COUNT * APPROX_ROW_HEIGHT;
+// Rows mounted until "+N more" is tapped, so a big backlog doesn't mount (and
+// re-render) every row with the dashboard.
+const MAX_SHOWN = 20;
 
 /**
  * Tray surfaces auto-detected (`status: 'pending'`) rows above the dashboard
@@ -42,6 +45,7 @@ export function PendingTray({ pending, onReview }: PendingTrayProps) {
   const categories = useStore((s) => s.categories);
   const styles = makeStyles(palette, accent.base);
   const [collapsed, setCollapsed] = useState<boolean>(false);
+  const [showAll, setShowAll] = useState(false);
 
   const categoriesById = useMemo<Map<string, Category>>(
     () => new Map(categories.map((c) => [c.id, c])),
@@ -59,6 +63,8 @@ export function PendingTray({ pending, onReview }: PendingTrayProps) {
   if (pending.length === 0) return null;
 
   const overflowing = pending.length > VISIBLE_ROW_COUNT;
+  const shown = showAll ? pending : pending.slice(0, MAX_SHOWN);
+  const hiddenCount = pending.length - shown.length;
 
   const toggle = () => {
     const next = !collapsed;
@@ -100,15 +106,27 @@ export function PendingTray({ pending, onReview }: PendingTrayProps) {
           showsVerticalScrollIndicator={overflowing}
           bounces={false}
         >
-          {pending.map((expense, i) => (
+          {shown.map((expense, i) => (
             <PendingRow
               key={expense.id}
               expense={expense}
               category={categoriesById.get(expense.categoryId)}
-              isLast={i === pending.length - 1}
+              isLast={i === shown.length - 1}
               onReview={onReview}
             />
           ))}
+          {hiddenCount > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Show ${hiddenCount} more to review`}
+              onPress={() => setShowAll(true)}
+              style={({ pressed }) => [styles.more, pressed && styles.headerPressed]}
+            >
+              <Text style={[styles.moreText, { color: accent.ink }]}>
+                +{hiddenCount} more
+              </Text>
+            </Pressable>
+          ) : null}
         </ScrollView>
       )}
     </Card>
@@ -161,6 +179,14 @@ function makeStyles(palette: Palette, accentBase: string) {
     },
     scrollableList: {
       maxHeight: MAX_LIST_HEIGHT,
+    },
+    more: {
+      paddingVertical: 12,
+      alignItems: 'center',
+    },
+    moreText: {
+      fontFamily: 'Inter_600SemiBold',
+      fontSize: 13,
     },
   });
 }

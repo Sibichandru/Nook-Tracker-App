@@ -10,6 +10,7 @@ import {
   topCategoryBuckets,
 } from '@/lib/domain/charts';
 import { formatINR } from '@/lib/domain/currency';
+import { parseISODate } from '@/lib/domain/dates';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Category, ChartKind, Expense, Period } from '@/lib/types';
@@ -39,6 +40,7 @@ export function HeroCard({ label, total, trendPct, expenses }: HeroCardProps) {
   const allExpensesRaw = useStore((s) => s.expenses);
   const categories = useStore((s) => s.categories);
   const budgets = useStore((s) => s.budgets);
+  const today = useStore((s) => s.ui.today);
 
   // Pending detections live in the tray and don't count toward charts.
   const allExpenses = useMemo(
@@ -56,19 +58,27 @@ export function HeroCard({ label, total, trendPct, expenses }: HeroCardProps) {
     [budgets],
   );
 
-  const { node: chart, caption, summary } = useMemo(
-    () =>
-      renderChart(
-        activeChart,
-        expenses,
-        allExpenses,
-        categoriesById,
-        total,
-        monthSpend(allExpenses),
-        overallBudget?.amount ?? 0,
-      ),
-    [activeChart, expenses, allExpenses, categoriesById, total, overallBudget],
-  );
+  const { node: chart, caption, summary } = useMemo(() => {
+    const ref = parseISODate(today);
+    return renderChart(
+      activeChart,
+      expenses,
+      allExpenses,
+      categoriesById,
+      total,
+      monthSpend(allExpenses, ref),
+      overallBudget?.amount ?? 0,
+      ref,
+    );
+  }, [
+    activeChart,
+    expenses,
+    allExpenses,
+    categoriesById,
+    total,
+    overallBudget,
+    today,
+  ]);
 
   const trendIsUp = trendPct !== null && trendPct > 0;
   const trendColor = trendIsUp ? palette.negative : palette.positive;
@@ -131,12 +141,13 @@ function renderChart(
   total: number,
   used: number,
   monthlyBudget: number,
+  ref: Date,
 ): ChartView {
   switch (kind) {
     case 'bar': {
       // 24-day window regardless of active period
       // Bars ignore period and filters; the caption says so.
-      const data = dailyTotals(allExpenses, 24);
+      const data = dailyTotals(allExpenses, 24, ref);
       const sum = data.reduce((a, d) => a + d.amount, 0);
       return {
         node: <BarChart data={data} />,
@@ -153,11 +164,10 @@ function renderChart(
       };
     }
     case 'line': {
-      const data = dailyTotals(allExpenses, 30);
+      const data = dailyTotals(allExpenses, 30, ref);
       // Pro-rate monthly budget to a daily target
-      const now = new Date();
       const daysInMonth =
-        endOfMonth(now).getDate() - startOfMonth(now).getDate() + 1;
+        endOfMonth(ref).getDate() - startOfMonth(ref).getDate() + 1;
       const budgetPerDay =
         monthlyBudget > 0 ? monthlyBudget / daysInMonth : null;
       const sum = data.reduce((a, d) => a + d.amount, 0);

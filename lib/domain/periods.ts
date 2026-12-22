@@ -22,7 +22,7 @@ import { subYears } from 'date-fns/subYears';
 
 import type { Period } from '@/lib/types';
 
-import { toISODate as isoDate } from './dates.ts';
+import { toISODate as isoDate, parseISODate } from './dates.ts';
 
 export type DateRange = { start: string; end: string };
 
@@ -73,9 +73,11 @@ export function previousRange(
   }
 }
 
+/** `range` is the shown range; a custom period's label names it. */
 export function currentPeriodLabel(
   period: Period,
   ref: Date = new Date(),
+  range?: DateRange,
 ): string {
   switch (period) {
     case 'day':
@@ -87,6 +89,16 @@ export function currentPeriodLabel(
     case 'year':
       return `Spent in ${format(ref, 'yyyy')}`;
     case 'custom':
-      return 'Spent';
+      return range ? `Spent ${rangeLabel(range, ref)}` : 'Spent';
   }
+}
+
+/** "1 Oct – 15 Dec"; both dates get the year when either is not ref's year. */
+function rangeLabel({ start, end }: DateRange, ref: Date): string {
+  const s = parseISODate(start);
+  const e = parseISODate(end);
+  const y = ref.getFullYear();
+  const fmt =
+    s.getFullYear() === y && e.getFullYear() === y ? 'd MMM' : 'd MMM yyyy';
+  return `${format(s, fmt)} – ${format(e, fmt)}`;
 }

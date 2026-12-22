@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -14,13 +14,17 @@ import {
   type AddTxnSheetRef,
 } from '@/components/addTxn/AddTxnSheet';
 import { DashTopBar } from '@/components/dashboard/DashTopBar';
-import { FilterChips } from '@/components/dashboard/FilterChips';
 import { FilterSheet, type FilterSheetRef } from '@/components/dashboard/FilterSheet';
 import { HeroCard } from '@/components/dashboard/HeroCard';
 import { NotificationAccessSetup } from '@/components/dashboard/NotificationAccessSetup';
 import { PendingTray } from '@/components/dashboard/PendingTray';
 import { PeriodBar } from '@/components/dashboard/PeriodBar';
-import { TransactionsPane } from '@/components/dashboard/TransactionsPane';
+import {
+  PaneContext,
+  paneItems,
+  paneKey,
+  renderPaneItem,
+} from '@/components/dashboard/TransactionsPane';
 import { FAB } from '@/components/ui/FAB';
 import {
   currentPeriodLabel,
@@ -39,7 +43,6 @@ export default function DashboardScreen() {
   const styles = makeStyles(palette);
 
   const expenses = useStore((s) => s.expenses);
-  const deleteExpense = useStore((s) => s.deleteExpense);
   const activePeriod = useStore((s) => s.ui.activePeriod);
   const activeCategoryFilter = useStore((s) => s.ui.activeCategoryFilter);
   const filters = useStore((s) => s.filters);
@@ -122,7 +125,10 @@ export default function DashboardScreen() {
   const trendPct =
     prevTotal > 0 ? ((total - prevTotal) / prevTotal) * 100 : null;
 
-  const label = currentPeriodLabel(activePeriod, parseISODate(today));
+  const label = currentPeriodLabel(activePeriod, parseISODate(today), {
+    start,
+    end,
+  });
 
   // Shared scroll offset drives the hero fade/translate and topbar border.
   const scrollY = useSharedValue(0);
@@ -160,56 +166,52 @@ export default function DashboardScreen() {
     sheetRef.current?.openEdit(expense);
   const handleReviewPending = (expense: Expense) =>
     sheetRef.current?.openReview(expense);
-  const handleTxnDelete = (expense: Expense) => {
-    Alert.alert('Delete this transaction?', 'This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          void deleteExpense(expense.id);
-        },
-      },
-    ]);
-  };
+  // Holds only stable values, so the compiler builds it once.
+  const paneHandlers = { onPressExpense: handleTxnPress, filterSheetRef };
+  const listItems = paneItems(expensesInPeriod);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <DashTopBar scrollY={scrollY} />
-      <Animated.ScrollView
-        onScroll={scrollHandler}
-        scrollEventThrottle={16}
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        // FilterChips pins below the top bar so the category switcher stays
-        // reachable as transactions scroll beneath it. Index counts
-        // ScrollView children in order: PeriodBar (0),
-        // NotificationAccessSetup (1, may render null),
-        // PendingTray (2, may render null), HeroCard wrapper (3),
-        // FilterChips wrapper (4).
-        stickyHeaderIndices={[4]}
-      >
-        <PeriodBar />
-        <NotificationAccessSetup />
-        <PendingTray pending={pending} onReview={handleReviewPending} />
-        <Animated.View style={heroAnimStyle}>
-          <HeroCard
-            label={label}
-            total={total}
-            trendPct={trendPct}
-            expenses={expensesInPeriod}
-          />
-        </Animated.View>
-        <View style={styles.stickyFilters}>
-          <FilterChips filterSheetRef={filterSheetRef} />
-        </View>
-        <TransactionsPane
-          expenses={expensesInPeriod}
-          onPressExpense={handleTxnPress}
-          onDeleteExpense={handleTxnDelete}
+      <PaneContext.Provider value={paneHandlers}>
+        <Animated.FlatList
+          data={listItems}
+          renderItem={renderPaneItem}
+          keyExtractor={paneKey}
+          initialNumToRender={12}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          // Clipped-subview removal (on by default on Android) can drop the
+          // pinned chips, whose frame has scrolled away while they show.
+          removeClippedSubviews={false}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          // The top sections live in the list header (one cell, not
+          // virtualised, so a section that renders null leaves no gap).
+          ListHeaderComponent={
+            <>
+              <PeriodBar />
+              <NotificationAccessSetup />
+              <PendingTray pending={pending} onReview={handleReviewPending} />
+              <Animated.View style={heroAnimStyle}>
+                <HeroCard
+                  label={label}
+                  total={total}
+                  trendPct={trendPct}
+                  expenses={expensesInPeriod}
+                />
+              </Animated.View>
+            </>
+          }
+          ListHeaderComponentStyle={styles.top}
+          // FilterChips pins below the top bar so the category switcher stays
+          // reachable as transactions scroll beneath it. With a list header,
+          // sticky indices count the header as 0, so the chips (item 0) are 1.
+          stickyHeaderIndices={[1]}
         />
-        <View style={styles.tailSpacer} />
-      </Animated.ScrollView>
+      </PaneContext.Provider>
       <View style={styles.fabPin}>
         <FAB onPress={handleAddExpense} accessibilityLabel="Add transaction" />
       </View>
@@ -230,20 +232,12 @@ function makeStyles(palette: Palette) {
     },
     scrollContent: {
       padding: 16,
+      // Clears the FAB: the old 14 gap + 40 tail spacer + 120 padding.
+      paddingBottom: 174,
+    },
+    top: {
       gap: 14,
-      paddingBottom: 120,
-    },
-    stickyFilters: {
-      // Opaque background hides transactions scrolling underneath. The
-      // negative horizontal margin lets the background span the full
-      // dashboard width even though the contentContainer pads in by 16.
-      backgroundColor: palette.bg,
-      marginHorizontal: -16,
-      paddingHorizontal: 16,
-      paddingVertical: 4,
-    },
-    tailSpacer: {
-      height: 40,
+      marginBottom: 14,
     },
     fabPin: {
       position: 'absolute',

@@ -15,7 +15,8 @@ import {
   isCustomRangeComplete,
   normalizeRange,
 } from '../filters.ts';
-import type { Filters } from '../../types.ts';
+import { emptyListKind } from '../txnList.ts';
+import type { Expense, Filters } from '../../types.ts';
 
 const base: Filters = {
   period: 'month',
@@ -83,6 +84,20 @@ check('reversed range is swapped, others untouched', () => {
     startDate: '2026-10-01',
     endDate: undefined,
   });
+});
+
+check('empty list: filters first, then the period, then first run', () => {
+  const confirmed = [{ status: 'confirmed' } as Expense];
+  const pendingOnly = [{ status: 'pending' } as Expense];
+  assert.equal(emptyListKind(confirmed, { ...base, minAmount: 5 }, 'month', null), 'filtered');
+  assert.equal(emptyListKind([], base, 'month', 'food'), 'filtered');
+  assert.equal(emptyListKind(confirmed, base, 'month', null), 'period');
+  assert.equal(emptyListKind(pendingOnly, base, 'month', null), 'first-run');
+  assert.equal(emptyListKind([], base, 'month', null), 'first-run');
+  // A leftover custom date doesn't count once another period is active.
+  const stale: Filters = { ...base, startDate: '2026-10-01' };
+  assert.equal(emptyListKind(confirmed, stale, 'month', null), 'period');
+  assert.equal(emptyListKind(confirmed, stale, 'custom', null), 'filtered');
 });
 
 let failed = 0;

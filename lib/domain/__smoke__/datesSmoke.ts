@@ -12,8 +12,9 @@ import { strict as assert } from 'node:assert';
 import { dailyTotals, monthlyTotalsAsDaily } from '../charts.ts';
 import { fmtDate, fmtDay, fmtTime, parseISODate, toISODate } from '../dates.ts';
 import { avgDayCount, monthSpendByCategory } from '../spend.ts';
-import { previousRange, rangeFor } from '../periods.ts';
+import { currentPeriodLabel, previousRange, rangeFor } from '../periods.ts';
 import { emptyDraft } from '../transactionDraft.ts';
+import { flattenByDay } from '../txnList.ts';
 import type { Expense } from '../../types.ts';
 
 const checks: { name: string; run: () => void }[] = [];
@@ -121,6 +122,75 @@ check('avgDayCount: limited by earliest confirmed expense, min 1', () => {
     2,
   );
   assert.equal(avgDayCount(30, [at('2026-12-30')], today), 1);
+});
+
+check('currentPeriodLabel: custom names the range, year only when needed', () => {
+  const custom = (start: string, end: string) =>
+    currentPeriodLabel('custom', ref, { start, end });
+  assert.equal(custom('2026-10-01', '2026-12-15'), 'Spent 1 Oct – 15 Dec');
+  assert.equal(custom('2025-10-01', '2026-01-15'), 'Spent 1 Oct 2025 – 15 Jan 2026');
+  assert.equal(custom('2027-01-01', '2027-01-31'), 'Spent 1 Jan 2027 – 31 Jan 2027');
+  assert.equal(currentPeriodLabel('custom', ref), 'Spent');
+  assert.equal(
+    currentPeriodLabel('month', ref, { start: '2026-12-01', end: '2026-12-31' }),
+    'Spent in December',
+  );
+});
+
+const txn = (
+  id: string,
+  date: string,
+  time: string,
+  amount = 100,
+  type: Expense['type'] = 'expense',
+): Expense => ({ id, date, time, amount, type }) as Expense;
+
+check('flattenByDay: empty list', () => {
+  assert.deepEqual(flattenByDay([]), []);
+});
+
+check('flattenByDay: one day, one row is both the only and last row', () => {
+  const a = txn('a', '2026-12-18', '09:00', 40);
+  assert.deepEqual(flattenByDay([a]), [
+    { kind: 'day', key: 'day:2026-12-18', date: '2026-12-18', dailyTotal: 40 },
+    { kind: 'txn', key: 'a', expense: a, isLast: true },
+  ]);
+});
+
+check('flattenByDay: several days unsorted, newest first, last flag per day', () => {
+  const a = txn('a', '2026-12-16', '10:00', 10);
+  const b = txn('b', '2026-12-18', '09:00', 20);
+  const c = txn('c', '2026-12-18', '21:00', 30);
+  const d = txn('d', '2026-12-17', '08:00', 40);
+  const out = flattenByDay([a, b, c, d]);
+  assert.deepEqual(
+    out.map((i) => (i.kind === 'day' ? i.key : `${i.key}${i.isLast ? '!' : ''}`)),
+    ['day:2026-12-18', 'c', 'b!', 'day:2026-12-17', 'd!', 'day:2026-12-16', 'a!'],
+  );
+});
+
+check('flattenByDay: input already newest-first keeps its order', () => {
+  const rows = [
+    txn('c', '2026-12-18', '21:00'),
+    txn('b', '2026-12-18', '09:00'),
+    txn('a', '2026-12-17', '23:59'),
+  ];
+  const ids = flattenByDay(rows).flatMap((i) => (i.kind === 'txn' ? [i.key] : []));
+  assert.deepEqual(ids, ['c', 'b', 'a']);
+});
+
+check('flattenByDay: day total counts expenses, not income', () => {
+  const out = flattenByDay([
+    txn('a', '2026-12-18', '09:00', 120),
+    txn('b', '2026-12-18', '10:00', 5000, 'income'),
+    txn('c', '2026-12-18', '11:00', 30),
+    txn('d', '2026-12-17', '11:00', 900, 'income'),
+  ]);
+  const totals = out.flatMap((i) => (i.kind === 'day' ? [[i.date, i.dailyTotal]] : []));
+  assert.deepEqual(totals, [
+    ['2026-12-18', 150],
+    ['2026-12-17', 0],
+  ]);
 });
 
 let failed = 0;
