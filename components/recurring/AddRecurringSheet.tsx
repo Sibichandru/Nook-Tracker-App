@@ -20,6 +20,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -62,6 +63,9 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
     const styles = makeStyles(palette);
     const sheetRef = useRef<BottomSheetModal>(null);
     const { height: windowHeight } = useWindowDimensions();
+    // Edge-to-edge: keep the last button above the system bar, and a
+    // full-height sheet below the status bar.
+    const insets = useSafeAreaInsets();
     const addRecurring = useStore((s) => s.addRecurring);
     const runRecurringEngine = useStore((s) => s.runRecurringEngine);
     const categories = useStore((s) => s.categories);
@@ -179,10 +183,14 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
         backgroundStyle={{ backgroundColor: palette.surface }}
         handleIndicatorStyle={{ backgroundColor: palette.borderStrong }}
         keyboardBehavior="interactive"
+        topInset={insets.top}
       >
         {/* Scrolls when content is taller than the sheet's max height. */}
         <BottomSheetScrollView
-          contentContainerStyle={styles.container}
+          contentContainerStyle={[
+            styles.container,
+            { paddingBottom: 18 + insets.bottom },
+          ]}
           keyboardShouldPersistTaps="handled"
         >
           <SheetHeader title="New recurring expense" />
@@ -332,7 +340,6 @@ function makeStyles(palette: Palette) {
     container: {
       paddingHorizontal: 18,
       paddingTop: 6,
-      paddingBottom: 18,
       gap: 12,
     },
     body: {

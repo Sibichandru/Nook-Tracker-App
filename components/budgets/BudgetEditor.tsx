@@ -13,11 +13,19 @@ import {
   useRef,
   useState,
 } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  Alert,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
 import { SHEET_MAX_HEIGHT_RATIO, SheetHeader } from '@/components/ui/SheetHeader';
 import { TextField } from '@/components/ui/TextField';
+import { THEME } from '@/constants/theme';
 import { sanitizeAmountText } from '@/lib/domain/currency';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
@@ -39,6 +47,9 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
     const styles = makeStyles(palette);
     const sheetRef = useRef<BottomSheetModal>(null);
     const { height: windowHeight } = useWindowDimensions();
+    // Edge-to-edge: keep the last button above the system bar, and a
+    // full-height sheet below the status bar.
+    const insets = useSafeAreaInsets();
     const addBudget = useStore((s) => s.addBudget);
     const updateBudget = useStore((s) => s.updateBudget);
     const deleteBudget = useStore((s) => s.deleteBudget);
@@ -99,6 +110,21 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
       sheetRef.current?.dismiss();
     };
 
+    const confirmDelete = () => {
+      Alert.alert(
+        'Remove this budget?',
+        'Your transactions are not affected.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Remove',
+            style: 'destructive',
+            onPress: () => void run(handleDelete),
+          },
+        ],
+      );
+    };
+
     const renderBackdrop = useCallback(
       (props: BottomSheetBackdropProps) => (
         <BottomSheetBackdrop
@@ -116,10 +142,12 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
       [windowHeight],
     );
 
-    const title =
-      target.type === 'overall'
-        ? 'Monthly budget'
-        : `${categories.find((c) => c.id === target.categoryId)?.name ?? 'Category'} budget`;
+    // The header is one line; a long category name goes below it and wraps.
+    const categoryName =
+      target.type === 'category'
+        ? (categories.find((c) => c.id === target.categoryId)?.name ??
+          'Category')
+        : null;
 
     return (
       <BottomSheetModal
@@ -130,13 +158,24 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
         backgroundStyle={{ backgroundColor: palette.surface }}
         handleIndicatorStyle={{ backgroundColor: palette.borderStrong }}
         keyboardBehavior="interactive"
+        topInset={insets.top}
       >
         {/* Scrolls when content is taller than the sheet's max height. */}
         <BottomSheetScrollView
-          contentContainerStyle={styles.container}
+          contentContainerStyle={[
+            styles.container,
+            { paddingBottom: 18 + insets.bottom },
+          ]}
           keyboardShouldPersistTaps="handled"
         >
-          <SheetHeader title={title} />
+          <View style={styles.heading}>
+            <SheetHeader
+              title={target.type === 'overall' ? 'Monthly budget' : 'Budget'}
+            />
+            {categoryName ? (
+              <Text style={styles.categoryName}>{categoryName}</Text>
+            ) : null}
+          </View>
 
           <TextField
             label="Amount"
@@ -157,7 +196,7 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
               <Button
                 label="Remove budget"
                 variant="danger"
-                onPress={() => void run(handleDelete)}
+                onPress={confirmDelete}
                 loading={busy}
                 fullWidth
               />
@@ -183,8 +222,16 @@ function makeStyles(palette: Palette) {
     container: {
       paddingHorizontal: 18,
       paddingTop: 6,
-      paddingBottom: 18,
       gap: 18,
+    },
+    heading: {
+      gap: THEME.space.xs,
+    },
+    categoryName: {
+      fontFamily: THEME.font.medium,
+      fontSize: THEME.fontSize.lg,
+      color: palette.ink,
+      paddingHorizontal: THEME.space.xs,
     },
     hint: {
       fontFamily: 'Inter_400Regular',

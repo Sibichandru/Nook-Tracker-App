@@ -17,6 +17,7 @@ import {
   useState,
 } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -63,6 +64,9 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
     const styles = makeStyles(palette);
     const sheetRef = useRef<BottomSheetModal>(null);
     const { height: windowHeight } = useWindowDimensions();
+    // Edge-to-edge: keep the last button above the system bar, and a
+    // full-height sheet below the status bar.
+    const insets = useSafeAreaInsets();
     const categories = useStore((s) => s.categories);
     const currentFilters = useStore((s) => s.filters);
     const setFilters = useStore((s) => s.setFilters);
@@ -186,10 +190,14 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
         backgroundStyle={{ backgroundColor: palette.surface }}
         handleIndicatorStyle={{ backgroundColor: palette.borderStrong }}
         keyboardBehavior="interactive"
+        topInset={insets.top}
       >
         {/* Scrolls when content is taller than the sheet's max height. */}
         <BottomSheetScrollView
-          contentContainerStyle={styles.container}
+          contentContainerStyle={[
+            styles.container,
+            { paddingBottom: 18 + insets.bottom },
+          ]}
           keyboardShouldPersistTaps="handled"
         >
           <SheetHeader
@@ -306,9 +314,8 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
             </Section>
 
             <TextField
-              label="Tags"
+              label="Tags, separated by commas"
               placeholder="lunch, work, recurring"
-              accessibilityHint="Separate tags with commas."
               value={tagsInput}
               onChangeText={setTagsInput}
             />
@@ -349,7 +356,6 @@ function makeStyles(palette: Palette) {
     container: {
       paddingHorizontal: 18,
       paddingTop: 6,
-      paddingBottom: 18,
       gap: 12,
     },
     body: {
