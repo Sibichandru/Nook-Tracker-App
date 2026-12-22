@@ -12,6 +12,8 @@ import type { TransactionDraft } from '@/lib/domain/transactionDraft';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { PaymentMethod } from '@/lib/types';
 
+import { parseTags } from './parseTags';
+
 type StepDetailsProps = {
   draft: TransactionDraft;
   onPatch: (patch: Partial<TransactionDraft>) => void;
@@ -74,14 +76,6 @@ export function StepDetails({
     setPickerMode('idle');
   };
 
-  const commitTags = () => {
-    const tags = tagInput
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
-    onPatch({ tags });
-  };
-
   return (
     <View style={styles.container}>
       <View style={styles.fieldGroup}>
@@ -122,8 +116,10 @@ export function StepDetails({
           placeholder="lunch, work, recurring"
           placeholderTextColor={palette.inkSoft}
           value={tagInput}
-          onChangeText={setTagInput}
-          onBlur={commitTags}
+          onChangeText={(s) => {
+            setTagInput(s);
+            onPatch({ tags: parseTags(s) });
+          }}
           style={styles.input}
         />
       </View>

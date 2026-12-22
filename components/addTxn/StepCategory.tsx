@@ -1,5 +1,10 @@
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import {
+  AddCategorySheet,
+  type AddCategorySheetRef,
+} from '@/components/settings/AddCategorySheet';
 import { IconCircle } from '@/components/ui/IconCircle';
 import {
   categoryColor,
@@ -23,12 +28,26 @@ export function StepCategory({
   const styles = makeStyles(palette);
   const categories = useStore((s) => s.categories);
 
+  const newSheetRef = useRef<AddCategorySheetRef>(null);
+  // Category ids when "New category" was tapped; null when idle.
+  const knownIds = useRef<string[] | null>(null);
+
   const handleNewCategory = () => {
-    Alert.alert(
-      'Custom categories',
-      'Open Settings → Categories to add a new one.',
-    );
+    knownIds.current = categories.map((c) => c.id);
+    newSheetRef.current?.open();
   };
+
+  // Select the category the sheet just created. The draft lives in the parent
+  // sheet, which stays mounted underneath, so nothing typed is lost.
+  useEffect(() => {
+    const known = knownIds.current;
+    if (!known) return;
+    const added = categories.find((c) => !known.includes(c.id));
+    if (added) {
+      knownIds.current = null;
+      onCategoryChange(added.id);
+    }
+  }, [categories, onCategoryChange]);
 
   return (
     <View style={styles.container}>
@@ -60,7 +79,7 @@ export function StepCategory({
                 color={categoryColor(c)}
                 size={34}
               />
-              <Text style={styles.label} numberOfLines={1}>
+              <Text style={styles.label} numberOfLines={1} maxFontSizeMultiplier={1.2}>
                 {c.name}
               </Text>
             </Pressable>
@@ -79,6 +98,8 @@ export function StepCategory({
       >
         <Text style={styles.newButtonText}>+ New category</Text>
       </Pressable>
+
+      <AddCategorySheet ref={newSheetRef} />
     </View>
   );
 }

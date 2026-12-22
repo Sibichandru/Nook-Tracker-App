@@ -63,7 +63,12 @@ export function StepAmount({
       <Pressable onPress={focusInput} style={styles.amountDisplay}>
         <Text style={styles.amountLabel}>AMOUNT</Text>
         <View style={styles.amountRow}>
-          <Text style={[styles.amountText, { color: amountColor }]}>
+          <Text
+            style={[styles.amountText, { color: amountColor }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.3}
+          >
             ₹{wholeStr}
           </Text>
           <Text style={[styles.amountDecimals, { color: palette.inkSoft }]}>
@@ -128,10 +133,12 @@ function makeStyles(palette: Palette) {
     amountRow: {
       flexDirection: 'row',
       alignItems: 'baseline',
+      maxWidth: '100%',
     },
     amountText: {
       fontFamily: 'DMSerifDisplay_400Regular',
       fontSize: 52,
+      flexShrink: 1,
       letterSpacing: -1.2,
       fontVariant: ['tabular-nums'],
     },

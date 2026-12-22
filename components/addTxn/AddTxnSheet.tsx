@@ -48,6 +48,11 @@ export type AddTxnSheetRef = {
 };
 
 const STEP_TITLES = ['Amount', 'Category', 'Details'];
+const MODE_TITLES = {
+  create: 'New transaction',
+  edit: 'Edit transaction',
+  review: 'Review',
+};
 
 function primaryLabel(mode: 'create' | 'edit' | 'review', step: number): string {
   if (step < 2) return 'Continue';
@@ -133,14 +138,11 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
           ).catch(() => {});
           handleClose();
         })
-        .catch((e) => {
+        .catch(() => {
           Haptics.notificationAsync(
             Haptics.NotificationFeedbackType.Error,
           ).catch(() => {});
-          Alert.alert(
-            'Could not save',
-            e instanceof Error ? e.message : 'Unknown error',
-          );
+          Alert.alert('Could not save', 'Please try again.');
         });
     };
 
@@ -154,11 +156,11 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
           {
             text: 'Delete',
             style: 'destructive',
-            onPress: async () => {
-              if (state.initial) {
-                await deleteExpense(state.initial.id);
-              }
-              handleClose();
+            onPress: () => {
+              const id = state.initial?.id;
+              if (!id) return;
+              // run() shows a short alert if this fails; the sheet stays open.
+              void run(() => deleteExpense(id).then(handleClose));
             },
           },
         ],
@@ -175,11 +177,11 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
           {
             text: 'Reject',
             style: 'destructive',
-            onPress: async () => {
-              if (state.initial) {
-                await rejectExpense(state.initial.id);
-              }
-              handleClose();
+            onPress: () => {
+              const id = state.initial?.id;
+              if (!id) return;
+              // run() shows a short alert if this fails; the sheet stays open.
+              void run(() => rejectExpense(id).then(handleClose));
             },
           },
         ],
@@ -252,8 +254,10 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
                 strokeWidth={2}
               />
             </Pressable>
-            <Text style={styles.title}>{STEP_TITLES[state.step]}</Text>
-            <Text style={styles.counter}>{state.step + 1}/3</Text>
+            <Text style={styles.title} numberOfLines={1}>
+              {MODE_TITLES[state.mode]} · {STEP_TITLES[state.step]}
+            </Text>
+            <Text style={styles.counter} maxFontSizeMultiplier={1.3}>{state.step + 1}/3</Text>
           </View>
 
           <View style={styles.dotsWrap}>
@@ -345,6 +349,7 @@ function makeStyles(palette: Palette) {
       justifyContent: 'center',
     },
     title: {
+      flexShrink: 1,
       fontFamily: 'Inter_700Bold',
       fontSize: 14,
       color: palette.ink,
@@ -353,7 +358,7 @@ function makeStyles(palette: Palette) {
       fontFamily: 'Inter_400Regular',
       fontSize: 12,
       color: palette.inkMuted,
-      width: 36,
+      minWidth: 36,
       textAlign: 'right',
     },
     dotsWrap: {

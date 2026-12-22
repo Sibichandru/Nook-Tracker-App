@@ -63,7 +63,8 @@ export function sheetReducer(
         mode: 'edit',
         initial: action.expense,
         draft: fromExpense(action.expense),
-        step: 0,
+        // Land on Details like review does; the back arrow reaches the rest.
+        step: 2,
         errors: {},
       };
     case 'open-review':
