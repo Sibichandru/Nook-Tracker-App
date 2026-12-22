@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Extrapolation,
@@ -36,6 +37,9 @@ export function DashTopBar({ scrollY }: DashTopBarProps) {
   const { palette, accent } = useTheme();
   const { user } = useAuth();
   const styles = makeStyles(palette);
+  // Tracks the URL that failed, so a new photo URL gets a fresh try.
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
+  const showPhoto = !!user?.photoURL && failedPhoto !== user.photoURL;
   const initials = initialsFromName(user?.displayName);
   const displayName = user?.displayName?.split(' ')[0] ?? 'Guest';
 
@@ -58,7 +62,7 @@ export function DashTopBar({ scrollY }: DashTopBarProps) {
     <View style={styles.bar}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Settings"
+        accessibilityLabel="Account and settings"
         // Typed routes refresh on next `expo start`; cast covers the gap.
         onPress={() => router.push('/settings' as never)}
         style={styles.left}
@@ -70,10 +74,11 @@ export function DashTopBar({ scrollY }: DashTopBarProps) {
           end={{ x: 1, y: 1 }}
           style={styles.avatar}
         >
-          {user?.photoURL ? (
+          {showPhoto && user?.photoURL ? (
             <Image
               source={{ uri: user.photoURL }}
               accessibilityIgnoresInvertColors
+              onError={() => setFailedPhoto(user.photoURL)}
               style={styles.avatarImage}
             />
           ) : (

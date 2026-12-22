@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { IconCircle } from '@/components/ui/IconCircle';
@@ -37,6 +37,8 @@ export function PendingRow({
   const styles = makeStyles(palette, isLast);
   const confirmExpense = useStore((s) => s.confirmExpense);
   const rejectExpense = useStore((s) => s.rejectExpense);
+  // True while the remove prompt is open or the removal is running.
+  const removing = useRef(false);
   const [busy, setBusy] = useState<'confirm' | 'reject' | null>(null);
 
   const isUncategorized = expense.categoryId === 'uncategorized';
@@ -66,19 +68,34 @@ export function PendingRow({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     await rejectExpense(expense.id)
       .catch(() => showFailure("Couldn't remove this. Try again."))
-      .finally(() => setBusy(null));
+      .finally(() => {
+        setBusy(null);
+        removing.current = false;
+      });
   };
 
   // Same wording as the review sheet's remove prompt (AddTxnSheet).
   const handleReject = () => {
-    if (busy) return;
+    if (busy || removing.current) return;
+    removing.current = true;
     Alert.alert(
       'Remove this?',
       'It will be removed from your to-review list and its message text deleted.',
       [
-        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Cancel',
+          style: 'cancel',
+          onPress: () => {
+            removing.current = false;
+          },
+        },
         { text: 'Remove', style: 'destructive', onPress: doReject },
       ],
+      {
+        onDismiss: () => {
+          removing.current = false;
+        },
+      },
     );
   };
 

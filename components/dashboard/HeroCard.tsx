@@ -111,7 +111,8 @@ const TREND_VS: Record<Period, string> = {
   week: 'vs last week',
   month: 'vs last month',
   year: 'vs last year',
-  custom: 'vs the previous period',
+  // previousRange('custom') is the previous calendar month.
+  custom: 'vs last month',
 };
 
 type ChartView = {
