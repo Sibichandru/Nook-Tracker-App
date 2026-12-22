@@ -5,7 +5,7 @@
  *   - One flat store. No slices — kept intentionally simple.
  *   - Actions call repositories first, then update local state on success.
  *     `updateSettings` is the exception: state first, then the write.
- *   - `hydrate()` runs once on app start (gated in app/_layout.tsx); after
+ *   - `hydrate()` runs once per process (started in app/_layout.tsx); after
  *     that, every read is from this store, every write goes here first.
  *   - UI state (active chart / period / category filter) lives alongside
  *     persisted state for ergonomic single-hook access. The persisted
@@ -23,6 +23,7 @@ import {
 } from './db/repositories';
 import { getDatabase } from './db/database';
 import { dedupeImport, type ImportedExpense } from './domain/csv';
+import { toISODate } from './domain/dates';
 import { computeOccurrences } from './domain/recurring';
 import { DEFAULT_SETTINGS } from './domain/settings';
 import type {
@@ -40,6 +41,8 @@ type UIState = {
   activeChart: ChartKind;
   activePeriod: Period;
   activeCategoryFilter: string | null;
+  /** Local `YYYY-MM-DD`: set at hydrate, moved on by `refreshToday`. */
+  today: string;
 };
 
 type StoreState = {
@@ -122,6 +125,8 @@ type StoreActions = {
   setActiveChart: (chart: ChartKind) => void;
   setActivePeriod: (period: Period) => void;
   setActiveCategoryFilter: (categoryId: string | null) => void;
+  /** Moves `ui.today` on when the local day has changed since it was set. */
+  refreshToday: () => void;
 
   /**
    * Materializes any missed occurrences for active recurring rules.
@@ -141,6 +146,7 @@ const DEFAULT_UI: UIState = {
   activeChart: 'bar',
   activePeriod: 'month',
   activeCategoryFilter: null,
+  today: toISODate(new Date()),
 };
 
 /** Newest first, matching the repo's `ORDER BY date DESC, time DESC`. */
@@ -226,8 +232,24 @@ const withCursors = (
       : r;
   });
 
-/** Tail of the serialised engine runs; see `runRecurringEngine`. */
-let engineRun: Promise<void> = Promise.resolve();
+/** The hydrate run, in flight or done; cleared when it fails. See `hydrate`. */
+let hydrating: Promise<void> | null = null;
+
+/**
+ * Tail of the queued transactions: engine runs, batch inserts (drain, CSV
+ * import) and category deletes. They share one connection, and expo-sqlite's
+ * withTransactionAsync answers a BEGIN inside another transaction with a
+ * ROLLBACK that ends that other transaction, so two must never overlap. The
+ * drain and the foreground engine run both start on 'active'.
+ */
+let txnTail: Promise<unknown> = Promise.resolve();
+
+/** Runs `task` once every earlier queued task has settled, failed or not. */
+function queueTxn<T>(task: () => Promise<T>): Promise<T> {
+  const run = txnTail.catch(() => {}).then(task);
+  txnTail = run;
+  return run;
+}
 
 /** Tail of the serialised settings writes; see `updateSettings`. */
 let settingsWrite: Promise<void> = Promise.resolve();
@@ -242,82 +264,90 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
   filters: DEFAULT_FILTERS,
   ui: DEFAULT_UI,
 
-  hydrate: async () => {
-    const [categories, initialExpenses, budgets, recurring, settings] =
-      await Promise.all([
-        CategoriesRepo.list(),
-        ExpensesRepo.list(),
-        BudgetsRepo.list(),
-        // All rules, paused ones too, so the recurring screen can show and
-        // resume them; materializeRecurring skips inactive rules.
-        RecurringRepo.list(),
-        SettingsRepo.get(),
-      ]);
+  hydrate: () => {
+    // One run per process: the root layout starts it at import time and
+    // HydrationGate awaits the same promise. A second run would repeat the
+    // recurring catch-up from the cursors it listed and insert duplicate rows.
+    // A failed run is forgotten, so "Try again" starts a fresh one.
+    hydrating ??= (async () => {
+      const [categories, initialExpenses, budgets, recurring, settings] =
+        await Promise.all([
+          CategoriesRepo.list(),
+          ExpensesRepo.list(),
+          BudgetsRepo.list(),
+          // All rules, paused ones too, so the recurring screen can show and
+          // resume them; materializeRecurring skips inactive rules.
+          RecurringRepo.list(),
+          SettingsRepo.get(),
+        ]);
 
-    // Catch up on missed occurrences from active recurring rules before
-    // exposing data to the UI. New expense rows get inserted and rule cursors
-    // advanced, then we merge the results into what we listed.
-    const caughtUp: CatchUp = { newExpenses: [], updatedRules: [] };
-    try {
-      await materializeRecurring(recurring, caughtUp);
-    } catch (e) {
-      // Deliberately non-fatal: one bad rule must not lock the user out of
-      // all their data. Rules that committed are merged below; the failing
-      // rule's transaction rolled back, so its cursor is unchanged and the
-      // next engine run or launch retries it.
-      console.error('Recurring catch-up failed:', e);
-    }
-    const expenses = [...caughtUp.newExpenses, ...initialExpenses].sort(
-      sortExpenses,
-    );
-    const mergedRecurring = withCursors(recurring, caughtUp.updatedRules);
+      // Catch up on missed occurrences from active recurring rules before
+      // exposing data to the UI. New expense rows get inserted and rule
+      // cursors advanced, then we merge the results into what we listed.
+      const caughtUp: CatchUp = { newExpenses: [], updatedRules: [] };
+      try {
+        await materializeRecurring(recurring, caughtUp);
+      } catch (e) {
+        // Deliberately non-fatal: one bad rule must not lock the user out of
+        // all their data. Rules that committed are merged below; the failing
+        // rule's transaction rolled back, so its cursor is unchanged and the
+        // next engine run or launch retries it.
+        console.error('Recurring catch-up failed:', e);
+      }
+      const expenses = [...caughtUp.newExpenses, ...initialExpenses].sort(
+        sortExpenses,
+      );
+      const mergedRecurring = withCursors(recurring, caughtUp.updatedRules);
 
-    set({
-      categories,
-      expenses,
-      budgets,
-      recurring: mergedRecurring,
-      settings,
-      ui: {
-        ...DEFAULT_UI,
-        activeChart: settings.defaultChart,
-      },
-      hydrated: true,
-    });
-  },
-
-  runRecurringEngine: () => {
-    // Runs are chained, so each reads the cursors the previous one set: two
-    // callers (repeated resume toggles, the add sheet) can't compute from the
-    // same stale cursor or open overlapping transactions. A failed run still
-    // rejects for its own caller but doesn't block the next one.
-    // ponytail: serialises engine runs only; a drain/import/category write can
-    // still land inside an engine transaction. Route all writes through one
-    // queue if that ever shows up.
-    engineRun = engineRun
-      .catch(() => {})
-      .then(async () => {
-        const caughtUp: CatchUp = { newExpenses: [], updatedRules: [] };
-        try {
-          await materializeRecurring(
-            get().recurring.filter((r) => r.active),
-            caughtUp,
-          );
-        } finally {
-          // Apply what committed even when a later rule threw; the error
-          // still propagates to the caller.
-          if (caughtUp.updatedRules.length > 0) {
-            set((s) => ({
-              expenses: [...caughtUp.newExpenses, ...s.expenses].sort(
-                sortExpenses,
-              ),
-              recurring: withCursors(s.recurring, caughtUp.updatedRules),
-            }));
-          }
-        }
+      set({
+        categories,
+        expenses,
+        budgets,
+        recurring: mergedRecurring,
+        settings,
+        ui: {
+          ...DEFAULT_UI,
+          activeChart: settings.defaultChart,
+          today: toISODate(new Date()),
+        },
+        hydrated: true,
       });
-    return engineRun;
+    })().catch((e: unknown) => {
+      hydrating = null;
+      throw e;
+    });
+    return hydrating;
   },
+
+  runRecurringEngine: () =>
+    // Runs are queued, so each reads the cursors the previous one set: two
+    // callers (repeated resume toggles, the add sheet, the foreground run)
+    // can't compute from the same stale cursor, and no other queued
+    // transaction overlaps. A failed run still rejects for its own caller but
+    // doesn't block the next one.
+    // ponytail: single-statement writes (add/edit/delete) don't queue; one can
+    // still land inside an engine transaction. Queue every write if that ever
+    // shows up.
+    queueTxn(async () => {
+      const caughtUp: CatchUp = { newExpenses: [], updatedRules: [] };
+      try {
+        await materializeRecurring(
+          get().recurring.filter((r) => r.active),
+          caughtUp,
+        );
+      } finally {
+        // Apply what committed even when a later rule threw; the error
+        // still propagates to the caller.
+        if (caughtUp.updatedRules.length > 0) {
+          set((s) => ({
+            expenses: [...caughtUp.newExpenses, ...s.expenses].sort(
+              sortExpenses,
+            ),
+            recurring: withCursors(s.recurring, caughtUp.updatedRules),
+          }));
+        }
+      }
+    }),
 
   addExpense: async (input) => {
     const expense = await ExpensesRepo.create(input);
@@ -339,7 +369,7 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
   },
   insertExpenses: async (rows) => {
     if (rows.length === 0) return [];
-    const created = await ExpensesRepo.createMany(rows);
+    const created = await queueTxn(() => ExpensesRepo.createMany(rows));
     set((s) => ({ expenses: [...created, ...s.expenses].sort(sortExpenses) }));
     return created;
   },
@@ -394,7 +424,7 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
   deleteCategory: async (id) => {
     // The repo refuses this one too; bail before state drifts from the DB.
     if (id === 'uncategorized') return;
-    await CategoriesRepo.delete(id);
+    await queueTxn(() => CategoriesRepo.delete(id));
     // Mirror the repo's transaction: references move to 'uncategorized',
     // the category's budgets go, and no filter keeps pointing at it.
     set((s) => ({
@@ -486,4 +516,9 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
     set((s) => ({ ui: { ...s.ui, activePeriod: period } })),
   setActiveCategoryFilter: (categoryId) =>
     set((s) => ({ ui: { ...s.ui, activeCategoryFilter: categoryId } })),
+  refreshToday: () => {
+    const today = toISODate(new Date());
+    // Same day: no update, so nothing re-renders.
+    if (today !== get().ui.today) set((s) => ({ ui: { ...s.ui, today } }));
+  },
 }));

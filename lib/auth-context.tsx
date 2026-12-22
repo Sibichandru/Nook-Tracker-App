@@ -1,4 +1,4 @@
-import { onAuthStateChanged, type User } from 'firebase/auth';
+import type { User } from 'firebase/auth';
 import {
   type ReactNode,
   createContext,
@@ -7,7 +7,6 @@ import {
   useState,
 } from 'react';
 
-import { configureGoogleSignIn } from './auth';
 import { FLAGS } from './featureFlags';
 
 type AuthContextValue = {
@@ -20,20 +19,23 @@ const AuthContext = createContext<AuthContextValue>({
   initializing: true,
 });
 
+// Loaded on demand: with sign-in off, nothing ever evaluates ./firebase or the
+// Firebase auth SDK, and with it on they load once this mounts. Kept out
+// of the component so the React Compiler can compile it (and so keep the
+// context value stable between renders).
+const loadAuth = () => Promise.all([import('./firebase'), import('firebase/auth')]);
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [initializing, setInitializing] = useState<boolean>(FLAGS.enableSignIn);
 
   useEffect(() => {
     if (!FLAGS.enableSignIn) return;
-    configureGoogleSignIn();
 
-    // Loaded on demand: with sign-in off, nothing ever evaluates ./firebase, so
-    // the app never initialises Firebase.
     let cancelled = false;
     let unsubscribe = () => {};
-    import('./firebase')
-      .then(({ auth }) => {
+    loadAuth()
+      .then(([{ auth }, { onAuthStateChanged }]) => {
         if (cancelled) return;
         unsubscribe = onAuthStateChanged(auth, (next) => {
           setUser(next);

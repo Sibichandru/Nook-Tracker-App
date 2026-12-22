@@ -27,7 +27,7 @@ import {
   previousRange,
   rangeFor,
 } from '@/lib/domain/periods';
-import { parseISODate, toISODate } from '@/lib/domain/dates';
+import { parseISODate } from '@/lib/domain/dates';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Expense } from '@/lib/types';
@@ -44,7 +44,9 @@ export default function DashboardScreen() {
   const activeCategoryFilter = useStore((s) => s.ui.activeCategoryFilter);
   const filters = useStore((s) => s.filters);
 
-  const today = toISODate(new Date()); // string: changes only when the day does
+  // From the store, not `new Date()`: it moves on when the app comes back on a
+  // new day, so the period and its label follow without another re-render.
+  const today = useStore((s) => s.ui.today);
   const { start, end } = useMemo(() => {
     if (activePeriod === 'custom' && filters.startDate && filters.endDate) {
       return { start: filters.startDate, end: filters.endDate };

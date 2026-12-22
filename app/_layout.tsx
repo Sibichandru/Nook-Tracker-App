@@ -1,18 +1,16 @@
-import {
-  DMSerifDisplay_400Regular,
-  useFonts as useSerifFonts,
-} from '@expo-google-fonts/dm-serif-display';
-import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-} from '@expo-google-fonts/inter';
+// Deep imports: the package roots require every weight's font file, and the
+// bundler would ship them all.
+import { DMSerifDisplay_400Regular } from '@expo-google-fonts/dm-serif-display/400Regular';
+import { useFonts } from '@expo-google-fonts/dm-serif-display/useFonts';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -28,8 +26,16 @@ SplashScreen.preventAutoHideAsync().catch(() => {
   // best effort — splash will still hide automatically if this throws
 });
 
+// Start reading the database now, so it overlaps font loading. hydrate() runs
+// once: HydrationGate awaits this same run and reports its error, or starts a
+// fresh one if this one has already failed.
+useStore.getState().hydrate().catch(() => {});
+
+/** How long the splash waits for the data before the loader takes over. */
+const SPLASH_MAX_WAIT_MS = 1500;
+
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useSerifFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
@@ -37,12 +43,7 @@ export default function RootLayout() {
     DMSerifDisplay_400Regular,
   });
 
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync().catch(() => {});
-    }
-  }, [fontsLoaded, fontError]);
-
+  // The splash stays up until HydrationGate hides it.
   if (!fontsLoaded && !fontError) {
     return null;
   }
@@ -68,18 +69,22 @@ export default function RootLayout() {
  * (rather than in lib/store) so it can use the theme palette for the splash
  * placeholder. If loading fails it says so and offers a retry, instead of
  * leaving the user on the loader forever.
+ *
+ * Mounts once the fonts are ready and hides the splash when the data is in
+ * (or failed), so the splash goes straight to the app. On a slow load it
+ * hides after SPLASH_MAX_WAIT_MS and the loader shows instead.
  */
 function HydrationGate({ children }: { children: ReactNode }) {
   const { palette } = useTheme();
   const hydrated = useStore((s) => s.hydrated);
   const hydrate = useStore((s) => s.hydrate);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
 
   const load = useCallback(() => {
-    setError(null);
+    setError(false);
     hydrate().catch((e: unknown) => {
       console.error('Store hydration failed:', e);
-      setError(e instanceof Error ? e.message : String(e));
+      setError(true);
     });
   }, [hydrate]);
 
@@ -87,14 +92,24 @@ function HydrationGate({ children }: { children: ReactNode }) {
     load();
   }, [load]);
 
-  if (error !== null) {
+  useEffect(() => {
+    const hide = () => SplashScreen.hideAsync().catch(() => {});
+    if (hydrated || error) {
+      hide();
+      return;
+    }
+    const timer = setTimeout(hide, SPLASH_MAX_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [hydrated, error]);
+
+  if (error) {
     return (
       <View style={[styles.errorRoot, { backgroundColor: palette.bg }]}>
         <Text style={[styles.errorTitle, { color: palette.ink }]}>
           {"Couldn't open your data"}
         </Text>
         <Text style={[styles.errorBody, { color: palette.inkMuted }]}>
-          {error}
+          Something went wrong while loading it. Please try again.
         </Text>
         <Button label="Try again" onPress={load} />
       </View>
@@ -127,7 +142,31 @@ function NotificationDrainer() {
   useDrainOnForeground();
   usePendingReminder();
   useNotificationRouting();
+  useNewDayOnForeground();
   return null;
+}
+
+/**
+ * Android keeps the process alive for days, so hydrate's date and recurring
+ * catch-up go stale. On each return to the foreground: move `ui.today` on if
+ * the day has changed (the dashboard's period follows it) and run the
+ * recurring engine, which only inserts what's due and queues behind any other
+ * transaction (the drain starts on the same event).
+ */
+function useNewDayOnForeground() {
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      const store = useStore.getState();
+      // This only mounts after hydrate; the check keeps it a no-op otherwise,
+      // since the engine must not run from cursors hydrate hasn't loaded.
+      if (state !== 'active' || !store.hydrated) return;
+      store.refreshToday();
+      store.runRecurringEngine().catch((e: unknown) => {
+        console.error('Recurring run failed:', e);
+      });
+    });
+    return () => sub.remove();
+  }, []);
 }
 
 /**
@@ -139,13 +178,22 @@ function useNotificationRouting() {
   useEffect(() => {
     const go = (response: Notifications.NotificationResponse | null) => {
       const route = response?.notification.request.content.data?.route;
-      if (typeof route === 'string') {
-        router.push(route as never);
-      }
+      if (typeof route !== 'string') return;
+      // dismissTo, not push or navigate: both add a second dashboard when it's
+      // already in the stack under Settings. dismissTo goes back to it, and
+      // stays put when it's already showing.
+      router.dismissTo(route as never);
+      // Handled: a later remount must not route again.
+      Notifications.clearLastNotificationResponse();
     };
 
     // Cold start: the tap that launched the app is retrievable after the fact.
-    Notifications.getLastNotificationResponseAsync().then(go).catch(() => {});
+    // Read a tick later, as the async API did: the Stack registers with the
+    // navigation container in its own effect, which runs after this one, and
+    // routing before that throws.
+    Promise.resolve()
+      .then(() => go(Notifications.getLastNotificationResponse()))
+      .catch(() => {});
 
     const sub = Notifications.addNotificationResponseReceivedListener(go);
     return () => sub.remove();

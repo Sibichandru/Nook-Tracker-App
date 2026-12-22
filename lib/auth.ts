@@ -13,35 +13,32 @@
  * same Google project as the web client below. No google-services.json is used.
  */
 
-import {
-  GoogleSignin,
-  statusCodes,
-} from "@react-native-google-signin/google-signin";
-import {
-  GoogleAuthProvider,
-  deleteUser,
-  signOut as firebaseSignOut,
-  reauthenticateWithCredential,
-  signInWithCredential,
-  type User,
-} from "firebase/auth";
+import type { User } from "firebase/auth";
 
 import { runAccountDeletion } from "./domain/accountDeletion.ts";
 
 export { authErrorMessage } from "./domain/accountDeletion.ts";
 
-// ./firebase is imported inside the functions, not here: importing this module
-// (Settings does, for signOutAll) must not initialise Firebase while sign-in is
-// switched off.
+// The sign-in SDKs and ./firebase are imported on first use, not here:
+// importing this module (Settings and login do) must not load them at startup
+// or initialise Firebase while sign-in is switched off.
 
 const WEB_CLIENT_ID =
   "577438041705-o38g6lhjp0c3sphtl7ir5kbl2g6v1tqt.apps.googleusercontent.com";
 
-export function configureGoogleSignIn(): void {
-  GoogleSignin.configure({
-    webClientId: WEB_CLIENT_ID,
-  });
-}
+let google:
+  | Promise<typeof import("@react-native-google-signin/google-signin")>
+  | undefined;
+
+/** Google Sign-In, configured on first use; every call below goes through it. */
+const loadGoogle = () =>
+  (google ??= import("@react-native-google-signin/google-signin").then((m) => {
+    m.GoogleSignin.configure({ webClientId: WEB_CLIENT_ID });
+    return m;
+  }));
+
+const loadFirebase = () =>
+  Promise.all([import("./firebase"), import("firebase/auth")]);
 
 /**
  * Opens the native Google account picker and signs the user in to Firebase.
@@ -50,6 +47,7 @@ export function configureGoogleSignIn(): void {
  * @throws on Play Services issues, network errors, or any non-cancel failure.
  */
 export async function signInWithGoogle(): Promise<User | null> {
+  const { GoogleSignin, statusCodes } = await loadGoogle();
   try {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
     const result = await GoogleSignin.signIn();
@@ -60,7 +58,8 @@ export async function signInWithGoogle(): Promise<User | null> {
       throw new Error("Google Sign-In did not return an ID token.");
     }
 
-    const { auth } = await import("./firebase");
+    const [{ auth }, { GoogleAuthProvider, signInWithCredential }] =
+      await loadFirebase();
     const credential = GoogleAuthProvider.credential(idToken);
     const userCredential = await signInWithCredential(auth, credential);
     return userCredential.user;
@@ -74,9 +73,10 @@ export async function signInWithGoogle(): Promise<User | null> {
 }
 
 export async function signOutAll(): Promise<void> {
-  const { auth } = await import("./firebase");
+  const [{ auth }, { signOut: firebaseSignOut }] = await loadFirebase();
   await firebaseSignOut(auth);
   try {
+    const { GoogleSignin } = await loadGoogle();
     await GoogleSignin.signOut();
   } catch {
     // Google session may not exist (e.g. user never signed in via Google
@@ -89,9 +89,18 @@ export async function signOutAll(): Promise<void> {
  * fresh Google sign-in if Firebase says the login is too old.
  */
 export async function deleteAccount(): Promise<"deleted" | "cancelled"> {
-  const { auth } = await import("./firebase");
+  const [
+    { auth },
+    {
+      GoogleAuthProvider,
+      deleteUser,
+      reauthenticateWithCredential,
+      signOut: firebaseSignOut,
+    },
+  ] = await loadFirebase();
   const user = auth.currentUser;
   if (!user) throw new Error("Not signed in.");
+  const { GoogleSignin } = await loadGoogle();
   return runAccountDeletion({
     deleteUser: () => deleteUser(user),
     reauthenticate: async () => {
