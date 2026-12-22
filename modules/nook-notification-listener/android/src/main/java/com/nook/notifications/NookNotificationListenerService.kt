@@ -28,9 +28,10 @@ import java.util.TimeZone
  * into a laptop for `adb logcat`.
  *
  * The JS side drains the JSONL queue on app foreground (iter 34). We deliberately
- * keep this service dumb — no parsing, no SQLite, no IPC. Java-side allowlist
- * filtering is the one piece of intelligence here because it drops the vast
- * majority of unrelated notifications before any disk write happens.
+ * keep this service dumb — no parsing, no SQLite, no IPC. Allowlist filtering,
+ * plus a digit-and-currency check ({@link AMOUNT_HINT_RE}), is the one piece of
+ * intelligence here because it drops the vast majority of unrelated
+ * notifications before any disk write happens.
  *
  * Allowlist source of truth:
  *   - JS writes `<filesDir>/allowlist.json` (a JSON array of package strings)
@@ -52,6 +53,13 @@ class NookNotificationListenerService : NotificationListenerService() {
     private val QUEUE_LOCK = Any()
     private val DEBUG_LOCK = Any()
     private val ALLOWLIST_LOCK = Any()
+
+    /**
+     * The currency tokens AMOUNT_RE in lib/notifications/parser.ts requires
+     * (the lookbehind is JS's ASCII `\b`). Keep the two in step: text without a
+     * digit and one of these can never become a transaction, so it is not queued.
+     */
+    private val AMOUNT_HINT_RE = Regex("(?<![A-Za-z0-9_])(?:rs|inr)|₹", RegexOption.IGNORE_CASE)
 
     /**
      * Whether Android currently has us bound. Read from the JS bridge so the
@@ -171,12 +179,8 @@ class NookNotificationListenerService : NotificationListenerService() {
       return
     }
 
-    // A queue nobody drains must not grow without bound. Checked before the
-    // text is read, so a full queue reads nothing.
-    if (File(filesDir, QUEUE_FILENAME).length() > MAX_QUEUE_BYTES) {
-      appendDebugLog("POSTED pkg=$pkg decision=dropped reason=queue_full")
-      return
-    }
+    // A group summary repeats its children, which are captured on their own.
+    if (((notification.notification?.flags ?: 0) and Notification.FLAG_GROUP_SUMMARY) != 0) return
 
     val extras = notification.notification?.extras
     if (extras == null) {
@@ -184,10 +188,29 @@ class NookNotificationListenerService : NotificationListenerService() {
       return
     }
 
-    val title = extras.getString(Notification.EXTRA_TITLE) ?: ""
-    val body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
+    // getCharSequence, not getString: a styled title arrives as a Spannable and
+    // getString returns null for it. The expanded text beats the one-line one.
+    val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
+    val body = (
+      extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.takeIf { it.isNotBlank() }
+        ?: extras.getCharSequence(Notification.EXTRA_TEXT)
+      )?.toString() ?: ""
     if (body.isBlank()) {
       appendDebugLog("POSTED pkg=$pkg decision=dropped reason=blank_body")
+      return
+    }
+
+    val text = "$title\n$body"
+    if (text.none { it.isDigit() } || !AMOUNT_HINT_RE.containsMatchIn(text)) {
+      appendDebugLog("POSTED pkg=$pkg decision=dropped reason=no_amount")
+      return
+    }
+
+    // A queue nobody drains must not grow without bound. Checked after the
+    // amount filter so `queue_full` counts only notifications that could have
+    // been a transaction — the app shows that count.
+    if (File(filesDir, QUEUE_FILENAME).length() > MAX_QUEUE_BYTES) {
+      appendDebugLog("POSTED pkg=$pkg decision=dropped reason=queue_full")
       return
     }
 

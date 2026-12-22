@@ -39,6 +39,11 @@ export type ListenerHealth = {
   lastSeenAnyAt: string | null;
   /** True when the log was rolled, so absence of old events proves nothing. */
   rolled: boolean;
+  /**
+   * Captures dropped because the queue was full, newer than the last accepted
+   * capture — so the count clears once capture works again.
+   */
+  queueFullSkipped: number;
 };
 
 const EMPTY: ListenerHealth = {
@@ -47,7 +52,19 @@ const EMPTY: ListenerHealth = {
   lastAcceptedAt: null,
   lastSeenAnyAt: null,
   rolled: false,
+  queueFullSkipped: 0,
 };
+
+const WHEN = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+
+/** Log timestamps are UTC ISO strings; show them in the phone's local time. */
+const when = (iso: string) => WHEN.format(new Date(iso));
 
 /** Leading ISO-8601 timestamp written by appendDebugLog. */
 const TIMESTAMP_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)\s+(.*)$/;
@@ -85,6 +102,7 @@ export function summarizeListenerLog(
   let lastDisconnectedAt: string | null = null;
   let lastAcceptedAt: string | null = null;
   let lastSeenAnyAt: string | null = null;
+  const queueFullAt: string[] = [];
 
   // Walk newest-first and stop looking for each signal once found. The file is
   // written oldest-first; callers may hand us either order, so we compare
@@ -103,11 +121,15 @@ export function summarizeListenerLog(
       if (rest.includes('decision=accepted') && (!lastAcceptedAt || at > lastAcceptedAt)) {
         lastAcceptedAt = at;
       }
+      if (rest.includes('reason=queue_full')) queueFullAt.push(at);
     }
   }
 
   const rolled = log.includes('[LOG_ROLLED]');
-  const base = { lastConnectedAt, lastAcceptedAt, lastSeenAnyAt, rolled };
+  const queueFullSkipped = queueFullAt.filter(
+    (at) => !lastAcceptedAt || at > lastAcceptedAt,
+  ).length;
+  const base = { lastConnectedAt, lastAcceptedAt, lastSeenAnyAt, rolled, queueFullSkipped };
 
   if (!lastConnectedAt) {
     // POSTED lines without a CONNECTED line mean the log rolled away the
@@ -171,14 +193,14 @@ export function extractSeenPackages(log: string): string[] {
 export function describeListenerHealth(health: ListenerHealth): string {
   switch (health.status) {
     case 'never_connected':
-      return 'Listener has never connected on this device.';
+      return 'Capture hasn’t started on this phone yet.';
     case 'disconnected':
-      return 'Listener was disconnected by the system — tap Repair.';
+      return 'The phone stopped Capture — tap Repair capture.';
     case 'healthy':
-      return `Listener connected · last captured ${health.lastAcceptedAt ?? 'recently'}.`;
+      return `Capture is on · last captured ${health.lastAcceptedAt ? when(health.lastAcceptedAt) : 'recently'}.`;
     case 'connected_idle':
       return health.lastAcceptedAt
-        ? `Listener connected · nothing captured since ${health.lastAcceptedAt}.`
-        : 'Listener connected · nothing captured yet.';
+        ? `Capture is on · nothing captured since ${when(health.lastAcceptedAt)}.`
+        : 'Capture is on · nothing captured yet.';
   }
 }

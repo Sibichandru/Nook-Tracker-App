@@ -12,6 +12,7 @@
  * app here takes effect on the next notification with no rebuild.
  */
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -34,6 +35,7 @@ import {
   requestRebind,
 } from 'nook-notification-listener';
 
+import { NOTIFICATION_SETUP_DISMISS_KEY } from '@/components/dashboard/NotificationAccessSetup';
 import { Button } from '@/components/ui/Button';
 import { PIcon } from '@/components/ui/PIcon';
 import {
@@ -52,6 +54,33 @@ import { syncAllowlist } from '@/lib/notifications/syncAllowlist';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 
+// Plain names for the built-in apps; any other package shows its id.
+const APP_NAMES = new Map([
+  ['com.phonepe.app', 'PhonePe'],
+  ['com.google.android.apps.nbu.paisa.user', 'Google Pay'],
+  ['net.one97.paytm', 'Paytm'],
+  ['in.org.npci.upiapp', 'BHIM'],
+  ['com.dreamplug.androidapp', 'CRED'],
+  ['com.cred.app', 'CRED'],
+  ['com.amazon.mShop.android.shopping', 'Amazon Pay'],
+  ['com.naviapp', 'Navi'],
+  ['com.csam.icici.bank.imobile', 'ICICI Bank'],
+  ['com.snapwork.hdfc', 'HDFC Bank'],
+  ['com.sbi.SBIFreedomPlus', 'SBI'],
+  ['com.axis.mobile', 'Axis Bank'],
+  ['com.kotak.bank.android', 'Kotak Bank'],
+  ['com.idfcfirstbank.optimus', 'IDFC FIRST Bank'],
+  ['com.americanexpress.android.acctsvcs.in', 'American Express'],
+  ['com.sbicard.epay', 'SBI Card'],
+]);
+const appName = (pkg: string) => APP_NAMES.get(pkg) ?? pkg;
+
+const BUILT_IN_NAMES = [
+  ...new Set(
+    [...ALLOWED_PACKAGES].filter((p) => !SMS_PACKAGES.has(p)).map(appName),
+  ),
+].join(', ');
+
 export default function NotificationAppsScreen() {
   const { palette } = useTheme();
   const styles = makeStyles(palette);
@@ -59,12 +88,17 @@ export default function NotificationAppsScreen() {
   const [snap, setSnap] = useState<DiagnosticsSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [setupHidden, setSetupHidden] = useState(false);
 
+  const captureEnabled = useStore((s) => s.settings.notificationCaptureEnabled);
   const userPackages = useStore((s) => s.settings.notificationPackages);
   const updateSettings = useStore((s) => s.updateSettings);
 
   const refresh = useCallback(async () => {
     setSnap(await collectDiagnostics());
+    setSetupHidden(
+      (await AsyncStorage.getItem(NOTIFICATION_SETUP_DISMISS_KEY).catch(() => null)) === '1',
+    );
   }, []);
 
   // Focus covers navigating back from Settings; AppState covers returning from
@@ -90,20 +124,21 @@ export default function NotificationAppsScreen() {
     (p) => !isAllowedPackage(p, userPackages) && !SMS_PACKAGES.has(p),
   );
 
-  const applyPackages = async (next: string[], note: string) => {
+  const applyPackages = (next: string[], note: string) => {
     if (busy) return;
     setBusy(true);
-    try {
-      // Persist before syncing, or the file is written with the pre-edit list.
-      await updateSettings({ notificationPackages: next });
-      await syncAllowlist();
-      setMessage(note);
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-      await refresh();
-    }
+    // Persist before syncing, or the file is written with the pre-edit list.
+    updateSettings({ notificationPackages: next })
+      .then(() => syncAllowlist())
+      .then(() => setMessage(note))
+      .catch((e) => {
+        console.warn(e);
+        setMessage('Couldn’t update your apps. Please try again.');
+      })
+      .finally(() => {
+        setBusy(false);
+        void refresh();
+      });
   };
 
   const handleAdd = (pkg: string) => {
@@ -111,15 +146,26 @@ export default function NotificationAppsScreen() {
     if (!clean || isAllowedPackage(clean, userPackages)) return;
     void applyPackages(
       [...userPackages, clean],
-      `Now capturing from ${clean}.`,
+      `Now capturing from ${appName(clean)}.`,
     );
   };
 
   const handleRemove = (pkg: string) => {
     void applyPackages(
       userPackages.filter((p) => p !== pkg),
-      `Stopped capturing from ${pkg}.`,
+      `Stopped capturing from ${appName(pkg)}.`,
     );
+  };
+
+  // The dashboard card stores its dismissal under this key; clearing it is
+  // what brings the card back.
+  const handleShowSetup = () => {
+    AsyncStorage.removeItem(NOTIFICATION_SETUP_DISMISS_KEY)
+      .then(() => {
+        setSetupHidden(false);
+        setMessage('Any setup steps still to do are back on the dashboard.');
+      })
+      .catch(() => setMessage('Couldn’t bring back the setup steps. Please try again.'));
   };
 
   const handleRepair = async () => {
@@ -134,28 +180,31 @@ export default function NotificationAppsScreen() {
     setMessage('Repair requested.');
   };
 
-  const handleShare = async () => {
+  const handleShare = () => {
     if (busy || !snap) return;
     setBusy(true);
-    try {
-      const dir = FileSystem.documentDirectory;
-      if (!dir) throw new Error('No document directory available.');
-      const uri = `${dir}tuckaway-notification-diagnostics.txt`;
-      await FileSystem.writeAsStringAsync(uri, buildDiagnosticsReport(snap), {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
-      if (!(await Sharing.isAvailableAsync())) {
-        throw new Error('Sharing is not available on this device.');
-      }
-      await Sharing.shareAsync(uri, {
-        mimeType: 'text/plain',
-        dialogTitle: 'Tuckaway notification diagnostics',
-      });
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
+    Sharing.isAvailableAsync()
+      .then((available) => {
+        const dir = FileSystem.documentDirectory;
+        if (!available || !dir) {
+          setMessage('Sharing isn’t available on this phone.');
+          return;
+        }
+        const uri = `${dir}tuckaway-notification-diagnostics.txt`;
+        return FileSystem.writeAsStringAsync(uri, buildDiagnosticsReport(snap), {
+          encoding: FileSystem.EncodingType.UTF8,
+        }).then(() =>
+          Sharing.shareAsync(uri, {
+            mimeType: 'text/plain',
+            dialogTitle: 'Tuckaway notification diagnostics',
+          }),
+        );
+      })
+      .catch((e) => {
+        console.warn(e);
+        setMessage('Couldn’t share diagnostics. Please try again.');
+      })
+      .finally(() => setBusy(false));
   };
 
   const healthColor =
@@ -188,6 +237,13 @@ export default function NotificationAppsScreen() {
           </Text>
         </View>
 
+        {snap && snap.health.queueFullSkipped > 0 ? (
+          <Text style={[styles.hint, { color: palette.negative }]}>
+            Some notifications were skipped because Tuckaway wasn’t opened for a
+            while. Open it every few days so none are missed.
+          </Text>
+        ) : null}
+
         {snap && !snap.granted ? (
           <Button
             label="Grant notification access"
@@ -196,7 +252,7 @@ export default function NotificationAppsScreen() {
         ) : null}
 
         {snap && snap.granted && !snap.connected ? (
-          <Button label="Repair listener" onPress={handleRepair} disabled={busy} />
+          <Button label="Repair capture" onPress={handleRepair} disabled={busy} />
         ) : null}
 
         {snap && !snap.batteryExempt ? (
@@ -215,9 +271,18 @@ export default function NotificationAppsScreen() {
           disabled={busy}
         />
 
+        {captureEnabled && setupHidden ? (
+          <Button
+            label="Show setup steps"
+            variant="secondary"
+            onPress={handleShowSetup}
+            disabled={busy}
+          />
+        ) : null}
+
         {message ? <Text style={styles.message}>{message}</Text> : null}
 
-        <Text style={styles.sectionLabel}>Apps seen — tap to capture</Text>
+        <Text style={styles.sectionLabel}>Other apps — tap to add</Text>
         {addable.length > 0 ? (
           <View style={styles.list}>
             {addable.map((pkg) => (
@@ -234,9 +299,9 @@ export default function NotificationAppsScreen() {
           </View>
         ) : (
           <Text style={styles.hint}>
-            Nothing new yet. Each app is listed only once per connection, so if
-            you recently repaired the listener, trigger a notification from the
-            app you want and come back.
+            Nothing new yet. An app shows up here after it posts a notification.
+            If you just repaired capture, wait for one from the app you want,
+            then come back.
           </Text>
         )}
 
@@ -259,13 +324,13 @@ export default function NotificationAppsScreen() {
           </>
         ) : null}
 
-        <Text style={styles.sectionLabel}>
-          Built-in apps (
-          {[...ALLOWED_PACKAGES].filter((p) => !SMS_PACKAGES.has(p)).length})
+        <Text style={styles.sectionLabel}>Supported apps</Text>
+        <Text style={styles.hint}>
+          {BUILT_IN_NAMES}. SMS is a separate switch in Settings.
         </Text>
         <Text style={styles.hint}>
-          Major UPI apps, banks and card issuers. SMS is a separate switch in
-          Settings.
+          Don’t see your bank? Make a payment with its app, then come back and
+          add it under Other apps.
         </Text>
 
         <Button
@@ -299,14 +364,14 @@ function Row({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={`${action} ${pkg}`}
+      accessibilityLabel={`${action} ${appName(pkg)}`}
       style={({ pressed }) => [
         styles.row,
         { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
       ]}
     >
       <Text style={styles.rowName} numberOfLines={1}>
-        {pkg}
+        {appName(pkg)}
       </Text>
       <Text style={[styles.rowAction, { color: actionColor }]}>{action}</Text>
     </Pressable>

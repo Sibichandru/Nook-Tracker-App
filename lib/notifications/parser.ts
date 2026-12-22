@@ -32,8 +32,11 @@ export type ParsedTransaction = {
   rawPackage: string;
 };
 
-// Amount: matches ₹450, Rs.450, Rs 450, INR 450, INR 450.00, Rs 1,250.50
-const AMOUNT_RE = /(?:Rs\.?|INR|₹)\s?([\d,]+(?:\.\d{1,2})?)/i;
+// Amount: matches ₹450, Rs.450, Rs 450, Rs  450, INR 450, INR 450.00,
+// Rs 1,250.50. `\b` keeps "rs"/"inr" inside words ("Cars24", "hours 30") out.
+// The native listener skips text without a digit and one of these currency
+// tokens (AMOUNT_HINT_RE in NookNotificationListenerService.kt): keep in step.
+const AMOUNT_RE = /(?:\bRs\.?|\bINR|₹)\s*([\d,]+(?:\.\d{1,2})?)/i;
 
 // Verb buckets. Ordering matters: more specific verbs (purchase) come before
 // short generic ones (paid) since the regex matches the first alternative.

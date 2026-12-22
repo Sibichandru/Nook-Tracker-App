@@ -10,6 +10,8 @@
 import { strict as assert } from 'node:assert';
 
 import { effectivePackages, SMS_PACKAGES } from '../allowlist.ts';
+import { summarizeListenerLog } from '../health.ts';
+import { parseNotification } from '../parser.ts';
 import {
   captureKey,
   freshCaptures,
@@ -183,6 +185,44 @@ check('freshCaptures: newest line first, as per-line inserts left the store', ()
   const b = cap('09:01', 2);
   const c = cap('09:01', 3);
   assert.deepEqual(freshCaptures([a, b, c], []), [c, b, a]);
+});
+
+// ── amounts ──────────────────────────────────────────────────────────────
+// A failure here means a pending row carries the wrong amount, or a real
+// payment is never captured.
+
+const amountOf = (body: string) =>
+  parseNotification({ packageName: 'com.phonepe.app', title: '', body, postTime: 0 })
+    ?.amount ?? null;
+
+for (const [body, amount] of [
+  ['Cars24: payment of Rs 5,000 debited', 5000],
+  ['Your 2 orders 3 items, Rs 499 paid', 499],
+  ['Delivered in 2 hours 30 mins. Paid Rs 120', 120],
+  ['Rs  450 debited', 450],
+  ['₹1,234.50 debited', 1234.5],
+  ['INR 99 spent', 99],
+  ['Rs.75 paid', 75],
+  ['rs 10 debited', 10],
+] as const) {
+  check(`parser amount: "${body}" → ${amount}`, () => {
+    assert.equal(amountOf(body), amount);
+  });
+}
+
+// ── queue-full count ─────────────────────────────────────────────────────
+// A failure here means the Capture screen hides lost captures, or keeps
+// warning after capture has recovered.
+
+check('summarizeListenerLog: counts queue_full drops since the last capture', () => {
+  const log = [
+    '2026-12-01T09:00:00.000Z POSTED pkg=a decision=dropped reason=queue_full',
+    '2026-12-01T10:00:00.000Z POSTED pkg=a decision=accepted',
+    '2026-12-01T11:00:00.000Z POSTED pkg=a decision=dropped reason=queue_full',
+    '2026-12-01T12:00:00.000Z POSTED pkg=b decision=dropped reason=queue_full',
+  ].join('\n');
+  assert.equal(summarizeListenerLog(log).queueFullSkipped, 2);
+  assert.equal(summarizeListenerLog('').queueFullSkipped, 0);
 });
 
 // ── runner ───────────────────────────────────────────────────────────────
