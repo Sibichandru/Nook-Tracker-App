@@ -100,7 +100,7 @@ export async function collectDiagnostics(): Promise<DiagnosticsSnapshot> {
     ),
     readDiagnosticsFile(
       allowlistPath,
-      '(not written yet — service is using its baseline allowlist)',
+      '(not written yet — the service captures nothing until it is)',
     ),
     readDiagnosticsFile(
       rejectsUri ?? '',
@@ -132,6 +132,9 @@ export async function collectDiagnostics(): Promise<DiagnosticsSnapshot> {
  * One shareable text bundle. Includes the device and permission context, not
  * just the log — a log without "which phone, was it bound, was it battery
  * exempt" is rarely enough to diagnose an OEM-specific capture failure.
+ *
+ * Carries no notification text: the queue is reported by size only, reject
+ * records and debug-log lines hold package names and decisions.
  */
 export function buildDiagnosticsReport(snap: DiagnosticsSnapshot): string {
   return [
@@ -147,9 +150,6 @@ export function buildDiagnosticsReport(snap: DiagnosticsSnapshot): string {
     '',
     '--- allowlist (on disk) ---',
     snap.allowlist.contents,
-    '',
-    '--- queue (JSONL) ---',
-    snap.queue.contents,
     '',
     '--- parse rejects ---',
     snap.rejects.contents,

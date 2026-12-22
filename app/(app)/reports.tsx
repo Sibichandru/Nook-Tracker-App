@@ -18,6 +18,7 @@ import {
   topCategoryBuckets,
 } from '@/lib/domain/charts';
 import { formatINR } from '@/lib/domain/currency';
+import { toISODate } from '@/lib/domain/dates';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Category } from '@/lib/types';
@@ -25,9 +26,9 @@ import type { Category } from '@/lib/types';
 const isoDaysAgo = (n: number): string => {
   const d = new Date();
   d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
+  return toISODate(d);
 };
-const isoToday = (): string => new Date().toISOString().slice(0, 10);
+const isoToday = (): string => toISODate(new Date());
 
 export default function ReportsScreen() {
   const { palette } = useTheme();
@@ -119,7 +120,7 @@ export default function ReportsScreen() {
         <Section title="By category" palette={palette}>
           <Card padding={16} radius={16} elevation="sm">
             {buckets.length > 0 ? (
-              <DonutChart buckets={buckets.slice(0, 6)} />
+              <DonutChart buckets={buckets.slice(0, 6)} total={total} />
             ) : (
               <View style={styles.empty}>
                 <Text style={styles.emptyText}>

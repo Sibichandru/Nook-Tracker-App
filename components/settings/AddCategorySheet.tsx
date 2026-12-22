@@ -28,6 +28,7 @@ import { type PIconName } from '@/components/ui/PIcon';
 import { ACCENTS } from '@/constants/theme';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
+import { useBusy } from '@/lib/useBusy';
 
 export type AddCategorySheetRef = {
   open: () => void;
@@ -91,6 +92,8 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
       }),
       [],
     );
+
+    const [busy, run] = useBusy();
 
     const handleSave = async () => {
       if (!name.trim()) return;
@@ -202,7 +205,8 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef>(
               label="Save category"
               variant="primary"
               icon="check"
-              onPress={handleSave}
+              onPress={() => void run(handleSave)}
+              loading={busy}
               disabled={!name.trim()}
               fullWidth
             />

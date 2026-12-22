@@ -17,9 +17,10 @@ import {
   categoryIcon,
 } from '@/components/ui/categoryVisuals';
 import { formatINR } from '@/lib/domain/currency';
-import { describeFrequency } from '@/lib/domain/recurring';
+import { describeFrequency, resumeCursor } from '@/lib/domain/recurring';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
+import type { RecurringExpense } from '@/lib/types';
 
 export default function RecurringScreen() {
   const { palette } = useTheme();
@@ -30,9 +31,20 @@ export default function RecurringScreen() {
   const categories = useStore((s) => s.categories);
   const updateRecurring = useStore((s) => s.updateRecurring);
   const deleteRecurring = useStore((s) => s.deleteRecurring);
+  const runRecurringEngine = useStore((s) => s.runRecurringEngine);
 
-  const handleToggleActive = (id: string, active: boolean) => {
-    void updateRecurring(id, { active });
+  const handleToggleActive = async (rule: RecurringExpense, active: boolean) => {
+    if (!active) {
+      await updateRecurring(rule.id, { active });
+      return;
+    }
+    // Skip the paused stretch instead of back-filling it; the engine then
+    // logs today's occurrence, if there is one.
+    await updateRecurring(rule.id, {
+      active: true,
+      lastGenerated: resumeCursor(rule, new Date()),
+    });
+    await runRecurringEngine();
   };
 
   const handleDelete = (id: string, label: string) => {
@@ -122,7 +134,7 @@ export default function RecurringScreen() {
                   </View>
                   <Toggle
                     value={r.active}
-                    onChange={(v) => handleToggleActive(r.id, v)}
+                    onChange={(v) => void handleToggleActive(r, v)}
                     accessibilityLabel={`${r.active ? 'Disable' : 'Enable'} ${r.merchant}`}
                   />
                 </View>

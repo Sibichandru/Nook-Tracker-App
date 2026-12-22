@@ -29,9 +29,15 @@ const HEADER = [
   'status',
 ];
 
-function csvEscape(value: string | null): string {
-  if (value === null || value === undefined) return '';
-  if (/["\n,]/.test(value)) {
+// A cell starting with one of these is run as a formula by spreadsheet apps.
+// Merchant and note text can come from a notification, i.e. from someone else,
+// so export prefixes such cells with an apostrophe and import strips it again.
+const FORMULA_START = /^'*[=+\-@\t\r]/;
+
+function csvEscape(raw: string | null): string {
+  if (raw === null || raw === undefined) return '';
+  const value = FORMULA_START.test(raw) ? `'${raw}` : raw;
+  if (/["\n\r,]/.test(value)) {
     return `"${value.replace(/"/g, '""')}"`;
   }
   return value;
@@ -81,6 +87,36 @@ export type ImportResult = {
   valid: ImportedExpense[];
   invalid: ImportRowError[];
 };
+
+type DedupeFields = Pick<Expense, 'date' | 'time' | 'amount' | 'type' | 'merchant'>;
+
+const dedupeKey = (e: DedupeFields): string =>
+  `${e.date}|${e.time}|${e.amount}|${e.type}|${e.merchant ?? ''}`;
+
+/**
+ * Drops rows that already exist in the app, so re-importing an export (or an
+ * overlapping one) doesn't duplicate everything. Matches only against
+ * `existing`, one-for-one: two equal coffees on the same minute are
+ * legitimate, so each existing row absorbs at most one imported twin.
+ */
+export function dedupeImport(
+  rows: ImportedExpense[],
+  existing: DedupeFields[],
+): { fresh: ImportedExpense[]; skipped: number } {
+  const known = new Map<string, number>();
+  for (const e of existing) {
+    const k = dedupeKey(e);
+    known.set(k, (known.get(k) ?? 0) + 1);
+  }
+  const fresh = rows.filter((r) => {
+    const k = dedupeKey(r);
+    const left = known.get(k) ?? 0;
+    if (left === 0) return true;
+    known.set(k, left - 1);
+    return false;
+  });
+  return { fresh, skipped: rows.length - fresh.length };
+}
 
 const VALID_TYPES: ReadonlySet<TxnType> = new Set(['expense', 'income']);
 const VALID_METHODS: ReadonlySet<PaymentMethod> = new Set([
@@ -226,7 +262,8 @@ export function expensesFromCSV(
     const get = (col: string): string => {
       const idx = colIndex[col];
       if (idx === undefined || idx >= fields.length) return '';
-      return fields[idx].trim();
+      const v = fields[idx].trim();
+      return v[0] === "'" && FORMULA_START.test(v.slice(1)) ? v.slice(1) : v;
     };
 
     const rawAmount = get('amount');

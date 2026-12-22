@@ -30,9 +30,12 @@ import {
   categoryColor,
   categoryIcon,
 } from '@/components/ui/categoryVisuals';
+import { toISODate } from '@/lib/domain/dates';
+import { sanitizeAmountText } from '@/lib/domain/currency';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Frequency, PaymentMethod } from '@/lib/types';
+import { useBusy } from '@/lib/useBusy';
 
 const WEEKDAY_OPTIONS: { value: number; label: string }[] = [
   { value: 0, label: 'Sun' },
@@ -49,7 +52,7 @@ export type AddRecurringSheetRef = {
   close: () => void;
 };
 
-const isoToday = (): string => new Date().toISOString().slice(0, 10);
+const isoToday = (): string => toISODate(new Date());
 
 export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
   function AddRecurringSheet(_props, ref) {
@@ -100,6 +103,8 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
           : [...days, value],
       );
     };
+
+    const [busy, run] = useBusy();
 
     const handleSave = async () => {
       const amount = parseFloat(amountText.replace(/[^0-9.]/g, ''));
@@ -177,7 +182,7 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
               <BottomSheetTextInput
                 keyboardType="decimal-pad"
                 value={amountText}
-                onChangeText={setAmountText}
+                onChangeText={(s) => setAmountText(sanitizeAmountText(s))}
                 placeholder="₹0"
                 placeholderTextColor={palette.inkSoft}
                 style={styles.amountInput}
@@ -310,7 +315,8 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
               label="Save recurring"
               variant="primary"
               icon="check"
-              onPress={handleSave}
+              onPress={() => void run(handleSave)}
+              loading={busy}
               disabled={!canSave}
               fullWidth
             />

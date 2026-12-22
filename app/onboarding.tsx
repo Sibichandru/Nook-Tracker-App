@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PRIVACY_POLICY_URL } from '@/constants/links';
 import { OnboardSlide } from '@/components/onboarding/OnboardSlide';
 import { Button } from '@/components/ui/Button';
 import { NookMark, NookWordmark } from '@/components/ui/NookMark';
@@ -26,12 +27,12 @@ const SLIDES: Slide[] = [
   {
     icon: 'trend',
     headline: 'Build budgets',
-    body: 'Set monthly limits per category. Watch where the money goes before it goes.',
+    body: "Set a monthly budget and see how much of it you've used.",
   },
   {
     icon: 'wallet',
     headline: 'Your data, your device',
-    body: 'Local-first by design. Sync to your own Google Drive later if you want.',
+    body: 'Local-first by design. Your expenses stay on this phone.',
   },
 ];
 
@@ -101,6 +102,14 @@ export default function OnboardingScreen() {
           onPress={handleNext}
           fullWidth
         />
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Privacy Policy"
+          hitSlop={12}
+          onPress={() => Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
+        >
+          <Text style={styles.policyLink}>Privacy Policy</Text>
+        </Pressable>
       </View>
     </SafeAreaView>
   );
@@ -122,6 +131,14 @@ function makeStyles(palette: Palette) {
     },
     topPlaceholder: {
       width: 50,
+    },
+    policyLink: {
+      fontFamily: 'Inter_500Medium',
+      fontSize: 13,
+      textAlign: 'center',
+      textDecorationLine: 'underline',
+      color: palette.inkMuted,
+      marginTop: 16,
     },
     skip: {
       fontFamily: 'Inter_500Medium',

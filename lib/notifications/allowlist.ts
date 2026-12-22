@@ -5,12 +5,11 @@
  * Everything else (promotional, system, spam) is dropped at the gate so the
  * parser never even sees it.
  *
- * This JS list is authoritative. `syncAllowlist` writes it (unioned with the
- * user's own additions from Settings) to `allowlist.json`, and the native
+ * This JS list is authoritative. `syncAllowlist` writes what the user has
+ * consented to ({@link effectivePackages}) to `allowlist.json`, and the native
  * service re-reads that file with mtime invalidation — so **adding an app here
- * takes effect without a native rebuild**. The hardcoded set in
- * `NookNotificationListenerService.kt` is only a first-launch fallback for when
- * that file doesn't exist yet; it does not need to be kept in sync.
+ * takes effect without a native rebuild**. The native service has no list of
+ * its own: a missing, empty or unreadable file means it captures nothing.
  *
  * Coverage focus: Indian UPI apps, the major retail banks, a few card issuers,
  * and SMS — most Indian bank transaction alerts arrive as text messages rather
@@ -24,6 +23,8 @@
  *      typical wording. A paymentMap entry is optional — unknown packages fall
  *      back to 'bank', upgraded to 'card' when the body mentions a card.
  */
+
+import type { Settings } from '@/lib/types';
 
 export const ALLOWED_PACKAGES: ReadonlySet<string> = new Set([
   // UPI / wallets
@@ -57,6 +58,44 @@ export const ALLOWED_PACKAGES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Messaging apps that post SMS notifications. Captured only after the user's
+ * separate SMS consent (`Settings.smsCaptureEnabled`), whether they arrive via
+ * {@link ALLOWED_PACKAGES} or the user's own additions.
+ */
+// ponytail: hand-kept list of common SMS clients. An unlisted SMS app can still
+// be added from "Apps seen" without the SMS consent; upgrade path: detect the
+// default SMS app natively.
+export const SMS_PACKAGES: ReadonlySet<string> = new Set([
+  'com.google.android.apps.messaging', // Google Messages
+  'com.samsung.android.messaging', // Samsung Messages
+  'com.android.mms', // AOSP / stock Messaging
+  'com.android.messaging', // AOSP Messaging
+  'com.oneplus.mms', // OnePlus Messages
+  'com.truecaller', // Truecaller
+  'com.microsoft.android.smsorganizer', // Microsoft SMS Organizer
+]);
+
+/**
+ * The packages the user has consented to capture: nothing while capture is
+ * off; otherwise built-ins plus their additions, with SMS apps only under SMS
+ * consent. Sorted and deduplicated so the written file is stable.
+ */
+export function effectivePackages(
+  s: Pick<
+    Settings,
+    'notificationCaptureEnabled' | 'smsCaptureEnabled' | 'notificationPackages'
+  >,
+): string[] {
+  if (!s.notificationCaptureEnabled) return [];
+  const pkgs = new Set([...ALLOWED_PACKAGES, ...s.notificationPackages]);
+  for (const sms of SMS_PACKAGES) {
+    if (s.smsCaptureEnabled) pkgs.add(sms);
+    else pkgs.delete(sms);
+  }
+  return [...pkgs].sort();
+}
+
+/**
  * Whether a package is captured. `extra` carries the user's own additions
  * (`Settings.notificationPackages`) and is passed in by the caller rather than
  * cached in module state — this file is imported by the node smoke runner and
@@ -75,8 +114,7 @@ export function isAllowedPackage(
  * settings or `allowlist.json`. Returns null when unusable.
  *
  * Bad data here is not cosmetic: a malformed entry can make the JSON the native
- * service parses unusable, which silently drops it back to its built-in
- * fallback list.
+ * service parses unusable, which silently stops all capture.
  */
 export function normalizePackageName(raw: string): string | null {
   const trimmed = raw.trim();

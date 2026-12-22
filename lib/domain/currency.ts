@@ -22,3 +22,16 @@ export function formatINR(
   }
   return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
 }
+
+/**
+ * Cleans raw amount-field text: digits and one dot only, at most 8 integer
+ * digits and 2 decimals. Keeps a trailing '.' so the user can keep typing.
+ */
+export function sanitizeAmountText(s: string): string {
+  const cleaned = s.replace(/[^0-9.]/g, '');
+  const dot = cleaned.indexOf('.');
+  if (dot === -1) return cleaned.slice(0, 8);
+  const int = cleaned.slice(0, dot).slice(0, 8);
+  const dec = cleaned.slice(dot + 1).replace(/\./g, '').slice(0, 2);
+  return `${int}.${dec}`;
+}

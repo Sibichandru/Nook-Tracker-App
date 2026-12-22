@@ -9,26 +9,16 @@
 import { addDays } from 'date-fns/addDays';
 import { addMonths } from 'date-fns/addMonths';
 import { addWeeks } from 'date-fns/addWeeks';
-import { format } from 'date-fns/format';
 import { getDate } from 'date-fns/getDate';
 import { getDay } from 'date-fns/getDay';
 import { getDaysInMonth } from 'date-fns/getDaysInMonth';
 import { setDate } from 'date-fns/setDate';
 import { startOfWeek } from 'date-fns/startOfWeek';
+import { subDays } from 'date-fns/subDays';
 
 import type { RecurringExpense } from '@/lib/types';
 
-// date-fns' add*/setDate/startOfWeek all operate on *local* calendar fields
-// (startOfWeek snaps to local midnight) — parsing and formatting must match
-// that, or a positive/negative UTC offset silently shifts the date by a day.
-// `new Date(isoString)` parses as UTC midnight, which is NOT local midnight,
-// so every `YYYY-MM-DD` from the rule is parsed through this instead.
-const toISODate = (d: Date): string => format(d, 'yyyy-MM-dd');
-
-const parseISODate = (iso: string): Date => {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d);
-};
+import { parseISODate, toISODate } from './dates.ts';
 
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -136,6 +126,30 @@ export function computeOccurrences(
       return weeklyOccurrences(rule, asOf);
     case 'monthly':
       return monthlyOccurrences(rule, asOf);
+  }
+}
+
+/**
+ * The `lastGenerated` cursor to store when a paused rule is turned back on:
+ * its last occurrence before `today`, so the engine skips the paused stretch
+ * instead of back-filling it, and still generates today's occurrence. Null
+ * when the rule has no occurrence before today (and never generated).
+ */
+export function resumeCursor(
+  rule: RecurringExpense,
+  today: Date,
+): string | null {
+  const yesterday = subDays(today, 1);
+  let cursor = rule.lastGenerated;
+  // Each computeOccurrences call is capped by its own guard (e.g. 366 days),
+  // so keep advancing until a pass comes back empty.
+  for (;;) {
+    const dates = computeOccurrences(
+      { ...rule, active: true, lastGenerated: cursor },
+      yesterday,
+    );
+    if (dates.length === 0) return cursor;
+    cursor = dates[dates.length - 1];
   }
 }
 

@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { type ReactNode } from 'react';
 import {
   Alert,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PRIVACY_POLICY_URL } from '@/constants/links';
 import { NOTIFICATION_SETUP_DISMISS_KEY } from '@/components/dashboard/NotificationAccessSetup';
 import { AccentSwatchRow } from '@/components/settings/AccentSwatchRow';
 import { CategoryManager } from '@/components/settings/CategoryManager';
@@ -25,11 +28,17 @@ import { exportAndShareExpenses } from '@/lib/export';
 import { FLAGS } from '@/lib/featureFlags';
 import { pickAndParseCSV } from '@/lib/import';
 import {
+  confirmCaptureConsent,
+  confirmSmsConsent,
+} from '@/lib/notifications/consent';
+import { clearCaptureFiles } from '@/lib/notifications/drain';
+import {
   cancelPendingReminder,
   ensureReminderChannel,
   REMINDER_DELAY_HOURS,
   requestReminderPermission,
 } from '@/lib/notifications/reminder';
+import { syncAllowlist } from '@/lib/notifications/syncAllowlist';
 import { useStore } from '@/lib/store';
 import {
   type AccentKey,
@@ -37,7 +46,7 @@ import {
   type Scheme,
   useTheme,
 } from '@/lib/theme';
-import type { Density } from '@/lib/types';
+import type { Density, Settings } from '@/lib/types';
 
 export default function SettingsScreen() {
   const { palette, scheme, accentKey, setScheme, setAccent } = useTheme();
@@ -48,7 +57,7 @@ export default function SettingsScreen() {
   const expenses = useStore((s) => s.expenses);
   const categories = useStore((s) => s.categories);
 
-  const addExpense = useStore((s) => s.addExpense);
+  const importExpenses = useStore((s) => s.importExpenses);
 
   const handleExport = async () => {
     try {
@@ -97,19 +106,17 @@ export default function SettingsScreen() {
       : '';
     Alert.alert(
       'Import preview',
-      `Found ${result.valid.length} transaction(s) in ${filename}.${errSummary}\n\nImport them now? Existing rows are kept; imported rows get fresh IDs.`,
+      `Found ${result.valid.length} transaction(s) in ${filename}.${errSummary}\n\nImport them now? Existing rows are kept.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Import',
           onPress: async () => {
             try {
-              for (const row of result.valid) {
-                await addExpense(row);
-              }
+              const { added, skipped } = await importExpenses(result.valid);
               Alert.alert(
                 'Imported',
-                `${result.valid.length} transaction(s) added.`,
+                `${added} added, ${skipped} already in Alcove.`,
               );
             } catch (e) {
               Alert.alert(
@@ -168,7 +175,7 @@ export default function SettingsScreen() {
       if (!allowed) {
         Alert.alert(
           'Notifications are blocked',
-          'Nook needs notification permission to remind you. Turn it on for Nook in Android Settings → Apps → Nook → Notifications.',
+          'Alcove needs notification permission to remind you. Turn it on for Alcove in Android Settings → Apps → Alcove → Notifications.',
         );
         return;
       }
@@ -177,13 +184,63 @@ export default function SettingsScreen() {
     })();
   };
 
+  /**
+   * Turning capture (or SMS) on asks for consent first; nothing changes
+   * unless the user agrees. Turning either off asks nothing. Turning capture
+   * off also empties the capture files; turning only SMS off keeps queued app
+   * captures, and the drain discards any queued SMS lines unread. Every change
+   * is pushed to the native listener's allowlist; if that write fails the
+   * setting is put back, so the switch never shows a state the listener
+   * isn't in.
+   */
+  const changeCapture = async (
+    patch: Partial<Settings>,
+    ask?: () => Promise<boolean>,
+  ) => {
+    if (ask && !(await ask())) return;
+    const prev = {
+      notificationCaptureEnabled: settings.notificationCaptureEnabled,
+      smsCaptureEnabled: settings.smsCaptureEnabled,
+    };
+    try {
+      await updateSettings(patch);
+      try {
+        await syncAllowlist();
+      } catch (e) {
+        await updateSettings(prev);
+        throw e;
+      }
+      if (patch.notificationCaptureEnabled === false) await clearCaptureFiles();
+    } catch (e) {
+      Alert.alert(
+        'Could not update capture settings',
+        e instanceof Error ? e.message : 'Unknown error',
+      );
+    }
+  };
+
   const handleToggleNotificationCapture = (next: boolean) => {
-    void updateSettings({ notificationCaptureEnabled: next });
+    if (!next) {
+      void changeCapture({
+        notificationCaptureEnabled: false,
+        smsCaptureEnabled: false,
+      });
+      return;
+    }
     // Clear the dashboard banner dismissal when the user re-enables capture,
     // so the setup banner reappears to guide them through permission grant.
-    if (next) {
-      AsyncStorage.removeItem(NOTIFICATION_SETUP_DISMISS_KEY).catch(() => {});
-    }
+    AsyncStorage.removeItem(NOTIFICATION_SETUP_DISMISS_KEY).catch(() => {});
+    void changeCapture(
+      { notificationCaptureEnabled: true },
+      confirmCaptureConsent,
+    );
+  };
+
+  const handleToggleSmsCapture = (next: boolean) => {
+    void changeCapture(
+      { smsCaptureEnabled: next },
+      next ? confirmSmsConsent : undefined,
+    );
   };
 
   return (
@@ -206,21 +263,25 @@ export default function SettingsScreen() {
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
       >
-        {user ? (
-          <Card padding={16} radius={16} elevation="sm">
-            <Text style={styles.profileName}>
-              {user.displayName ?? 'Signed in'}
-            </Text>
-            <Text style={styles.profileEmail}>{user.email ?? ''}</Text>
-          </Card>
-        ) : (
-          <Card padding={16} radius={16} elevation="sm">
-            <Text style={styles.profileName}>Using as guest</Text>
-            <Text style={styles.profileEmail}>
-              Sign in to enable cloud backup later.
-            </Text>
-          </Card>
-        )}
+        {FLAGS.enableSignIn ? (
+          <>
+          {user ? (
+            <Card padding={16} radius={16} elevation="sm">
+              <Text style={styles.profileName}>
+                {user.displayName ?? 'Signed in'}
+              </Text>
+              <Text style={styles.profileEmail}>{user.email ?? ''}</Text>
+            </Card>
+          ) : (
+            <Card padding={16} radius={16} elevation="sm">
+              <Text style={styles.profileName}>Using as guest</Text>
+              <Text style={styles.profileEmail}>
+                Sign in to enable cloud backup later.
+              </Text>
+            </Card>
+          )}
+          </>
+        ) : null}
 
         <Section title="Appearance" palette={palette}>
           <Row label="Theme" palette={palette}>
@@ -272,6 +333,22 @@ export default function SettingsScreen() {
             />
           </View>
           {settings.notificationCaptureEnabled ? (
+            <View style={styles.toggleRow}>
+              <View style={styles.toggleLabelWrap}>
+                <Text style={styles.toggleLabel}>Capture from SMS</Text>
+                <Text style={styles.toggleHint}>
+                  Bank alerts that arrive as text messages. Off unless you turn
+                  it on.
+                </Text>
+              </View>
+              <Toggle
+                value={settings.smsCaptureEnabled}
+                onChange={handleToggleSmsCapture}
+                accessibilityLabel="Capture expenses from SMS"
+              />
+            </View>
+          ) : null}
+          {settings.notificationCaptureEnabled ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Manage apps captured from notifications"
@@ -292,7 +369,7 @@ export default function SettingsScreen() {
             <View style={styles.toggleLabelWrap}>
               <Text style={styles.toggleLabel}>Remind me to review</Text>
               <Text style={styles.toggleHint}>
-                If captured expenses are left unreviewed, Nook nudges you once,
+                If captured expenses are left unreviewed, Alcove nudges you once,
                 about {REMINDER_DELAY_HOURS} hours after you close the app.
                 Never while you&rsquo;re using it.
               </Text>
@@ -458,7 +535,24 @@ export default function SettingsScreen() {
           </Section>
         ) : null}
 
-        {user ? (
+        <Section title="About" palette={palette}>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Privacy policy"
+            onPress={() => Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
+            style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
+          >
+            <Text style={styles.navLabel}>Privacy policy</Text>
+            <PIcon
+              name="chevron"
+              size={16}
+              color={palette.inkSoft}
+              strokeWidth={2}
+            />
+          </Pressable>
+        </Section>
+
+        {FLAGS.enableSignIn && user ? (
           <View style={styles.signOutWrap}>
             <Button
               label="Sign out"
@@ -469,7 +563,9 @@ export default function SettingsScreen() {
           </View>
         ) : null}
 
-        <Text style={styles.versionLabel}>Nook v1.5 · local-first</Text>
+        <Text style={styles.versionLabel}>
+          {`Alcove v${Constants.expoConfig?.version ?? ''} · local-first`}
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );

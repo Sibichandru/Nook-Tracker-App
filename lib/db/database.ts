@@ -38,7 +38,9 @@ export async function getDatabase(): Promise<SQLiteDatabase> {
   try {
     return await openingPromise;
   } finally {
-    if (initialized) openingPromise = null;
+    // Clear on failure too: a cached rejected open would make every later
+    // call (the hydration gate's "Try again" included) fail without retrying.
+    openingPromise = null;
   }
 }
 

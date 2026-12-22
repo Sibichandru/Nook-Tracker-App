@@ -1,9 +1,10 @@
-import { AntDesign, Ionicons } from '@expo/vector-icons';
+import { AntDesign } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -11,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PRIVACY_POLICY_URL } from '@/constants/links';
 import { ACCENTS } from '@/constants/theme';
 import { signInWithGoogle } from '@/lib/auth';
 import { type Palette, useTheme } from '@/lib/theme';
@@ -64,31 +66,15 @@ export default function LoginScreen() {
           <View style={styles.brandIcon}>
             <Text style={styles.brandGlyph}>₹</Text>
           </View>
-          <Text style={styles.brandName}>Nook</Text>
+          <Text style={styles.brandName}>Alcove</Text>
         </View>
 
         <Text style={styles.headline}>Where did{'\n'}the money go?</Text>
 
         <Text style={styles.supporting}>
           Track every rupee in seconds.{'\n'}
-          Categories, tags, splits — all synced with{'\n'}
-          your Google account.
+          Categories, tags and budgets — kept on your phone.
         </Text>
-
-        <View style={styles.chips}>
-          <View style={styles.chip}>
-            <Ionicons name="sparkles" size={14} color={ACCENTS.plum.base} />
-            <Text style={styles.chipText}>Smart insights</Text>
-          </View>
-          <View style={styles.chip}>
-            <Ionicons name="people" size={14} color={ACCENTS.coral.base} />
-            <Text style={styles.chipText}>Split with friends</Text>
-          </View>
-          <View style={styles.chip}>
-            <Ionicons name="refresh" size={14} color={ACCENTS.amber.base} />
-            <Text style={styles.chipText}>Recurring detection</Text>
-          </View>
-        </View>
 
         <View style={styles.spacer} />
 
@@ -127,12 +113,14 @@ export default function LoginScreen() {
           <Text style={styles.guestButtonText}>Continue as guest →</Text>
         </Pressable>
 
-        <Text style={styles.footer}>
-          By continuing you agree to our{' '}
-          <Text style={styles.footerLink}>Terms</Text>
-          {' & '}
-          <Text style={styles.footerLink}>Privacy Policy</Text>
-        </Text>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Privacy Policy"
+          hitSlop={12}
+          onPress={() => Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
+        >
+          <Text style={[styles.footer, styles.footerLink]}>Privacy Policy</Text>
+        </Pressable>
       </View>
     </SafeAreaView>
   );
@@ -197,25 +185,6 @@ function makeStyles(palette: Palette) {
       lineHeight: 22,
       color: palette.inkMuted,
       marginBottom: 20,
-    },
-    chips: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-    },
-    chip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
-      backgroundColor: palette.chipBg,
-    },
-    chipText: {
-      fontFamily: 'Inter_500Medium',
-      fontSize: 13,
-      color: palette.ink,
     },
     spacer: {
       flex: 1,

@@ -2,6 +2,7 @@ import { Redirect } from 'expo-router';
 
 import { NookLoadingScreen } from '@/components/ui/NookLoadingScreen';
 import { useAuth } from '@/lib/auth-context';
+import { FLAGS } from '@/lib/featureFlags';
 import { useStore } from '@/lib/store';
 
 export default function Index() {
@@ -21,5 +22,5 @@ export default function Index() {
     return <Redirect href={'/onboarding' as never} />;
   }
 
-  return <Redirect href={user ? '/dashboard' : '/login'} />;
+  return <Redirect href={FLAGS.enableSignIn && !user ? '/login' : '/dashboard'} />;
 }

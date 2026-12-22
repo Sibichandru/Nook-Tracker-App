@@ -1,8 +1,9 @@
 /**
  * Reads the JSONL queue the native notification listener (iter 33) writes to,
  * parses each line through {@link parseNotification}, and inserts a `pending`
- * expense row for every successful parse. Truncates the queue after a
- * successful pass so the same notification never gets imported twice.
+ * expense row for every successful parse. Only after the pass succeeds does it
+ * remove the lines it read from the queue; a failed pass leaves the file as is
+ * so the next foreground retries it.
  *
  * Wired to AppState foreground transitions in `app/_layout.tsx`, plus exposed
  * to the dev screen for manual verification.
@@ -20,10 +21,14 @@ import { getQueuePath } from 'nook-notification-listener';
 import { useStore } from '@/lib/store';
 import type { Expense } from '@/lib/types';
 
+import { effectivePackages, SMS_PACKAGES } from './allowlist';
 import {
   type NotificationPayload,
   parseNotification,
 } from './parser';
+import { rejectRecord, remainingQueue } from './queue';
+
+const UTF8 = { encoding: FileSystem.EncodingType.UTF8 };
 
 export type DrainResult = {
   /** Pending rows inserted into the DB this pass. */
@@ -37,10 +42,11 @@ export type DrainResult = {
 const EMPTY_RESULT: DrainResult = { inserted: 0, skipped: 0, invalid: 0 };
 
 /**
- * Rejected lines are written here so "captured but not parsed" is
- * distinguishable from "never captured". Without it the queue is truncated
- * and the evidence is gone: the only symptom is an empty pending tray, which
- * looks identical to a dead listener.
+ * One {@link rejectRecord} per rejected line (reason and package, never the
+ * text) so "captured but not parsed" is distinguishable from "never
+ * captured". Without it the queue is truncated and the evidence is gone: the
+ * only symptom is an empty pending tray, which looks identical to a dead
+ * listener.
  */
 export const REJECTS_FILENAME = 'drain-rejects.jsonl';
 
@@ -102,12 +108,15 @@ function alreadyImported(
 
 /**
  * Reads the queue file, processes any captured notifications into pending
- * expenses, then truncates the file. Safe to call repeatedly — a no-op when
- * the file is missing, empty, or the platform doesn't expose a queue path.
+ * expenses, then removes exactly the lines it read. Safe to call repeatedly —
+ * a no-op when the file is missing, empty, or the platform doesn't expose a
+ * queue path. If processing throws, the file is left untouched and the error
+ * propagates; lines inserted before the throw are skipped as duplicates on the
+ * retry.
  *
- * Race window: between reading the file and truncating it, the native service
- * may append another line; that line gets dropped from the queue but the user
- * still has the OS notification, so the loss is recoverable. Accepted for v1.
+ * Lines the native service appends mid-pass survive: the file is re-read
+ * after processing and only the prefix we processed is cut
+ * ({@link remainingQueue}).
  */
 export async function drainNotificationQueue(): Promise<DrainResult> {
   if (Platform.OS !== 'android') return EMPTY_RESULT;
@@ -120,14 +129,7 @@ export async function drainNotificationQueue(): Promise<DrainResult> {
   const info = await FileSystem.getInfoAsync(fileUri);
   if (!info.exists || info.size === 0) return EMPTY_RESULT;
 
-  const contents = await FileSystem.readAsStringAsync(fileUri, {
-    encoding: FileSystem.EncodingType.UTF8,
-  });
-
-  // Truncate immediately — anything we successfully read is ours to own.
-  await FileSystem.writeAsStringAsync(fileUri, '', {
-    encoding: FileSystem.EncodingType.UTF8,
-  });
+  const contents = await FileSystem.readAsStringAsync(fileUri, UTF8);
 
   const lines = contents.split('\n').filter((l) => l.trim().length > 0);
   if (lines.length === 0) return EMPTY_RESULT;
@@ -138,11 +140,11 @@ export async function drainNotificationQueue(): Promise<DrainResult> {
   // Pull live store handles once — the addExpense action updates state on
   // each call, so re-reading `expenses` between inserts catches any rows we
   // just added in this same drain pass.
-  const { addExpense } = useStore.getState();
-  // The user's allowlist additions. The native service gates on its own copy in
-  // allowlist.json; if this didn't match, a notification would be captured
-  // natively and then silently dropped by the parser.
-  const extraPackages = useStore.getState().settings.notificationPackages;
+  const { addExpense, settings } = useStore.getState();
+  // Same list syncAllowlist wrote to allowlist.json for the native service; if
+  // they didn't match, a notification would be captured natively and then
+  // silently dropped by the parser.
+  const extraPackages = effectivePackages(settings);
 
   for (const line of lines) {
     let payload: unknown;
@@ -150,21 +152,27 @@ export async function drainNotificationQueue(): Promise<DrainResult> {
       payload = JSON.parse(line);
     } catch {
       result.invalid += 1;
-      rejects.push(`reason=json_parse ${line}`);
+      rejects.push(rejectRecord('json_parse', line));
       continue;
     }
     if (!isNotificationPayload(payload)) {
       result.invalid += 1;
-      rejects.push(`reason=bad_shape ${line}`);
+      rejects.push(rejectRecord('bad_shape', line));
+      continue;
+    }
+    // Queued before SMS was turned off (or by an older allowlist): drop it
+    // unread. The parser alone would accept Google Messages as a built-in.
+    // Not a reject — nothing went wrong — and the queue cut below removes it.
+    if (!settings.smsCaptureEnabled && SMS_PACKAGES.has(payload.packageName)) {
       continue;
     }
     const parsed = parseNotification(payload, extraPackages);
     if (!parsed) {
       // The common case: capture worked, the parser's amount/verb heuristics
-      // didn't match this bank's wording. Keeping the raw line is what makes
-      // that fixable instead of invisible.
+      // didn't match this bank's wording. The record names the app, which is
+      // enough to go and reproduce it; the text itself is not kept.
       result.invalid += 1;
-      rejects.push(`reason=unparsed ${line}`);
+      rejects.push(rejectRecord('unparsed', line));
       continue;
     }
 
@@ -207,5 +215,33 @@ export async function drainNotificationQueue(): Promise<DrainResult> {
 
   await writeRejects(rejects);
 
+  // ponytail: a line appended between this re-read and the write is still
+  // lost (a few ms instead of the whole pass); closing that needs a native
+  // rename-and-drain handoff.
+  const current = await FileSystem.readAsStringAsync(fileUri, UTF8);
+  await FileSystem.writeAsStringAsync(
+    fileUri,
+    remainingQueue(contents, current),
+    UTF8,
+  );
+
   return result;
+}
+
+/**
+ * Deletes the capture queue and the rejects file. Called when the user turns
+ * capture off, so nothing captured under the old choice is kept. (Turning
+ * only SMS off doesn't call this: the drain discards queued SMS lines unread.)
+ * Missing files are fine; any other failure propagates to the caller.
+ */
+export async function clearCaptureFiles(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  const path = getQueuePath();
+  const uris = [
+    path ? (path.startsWith('file://') ? path : `file://${path}`) : null,
+    getRejectsUri(),
+  ];
+  for (const uri of uris) {
+    if (uri) await FileSystem.deleteAsync(uri, { idempotent: true });
+  }
 }

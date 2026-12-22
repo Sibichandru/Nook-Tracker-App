@@ -18,9 +18,11 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { sanitizeAmountText } from '@/lib/domain/currency';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Budget } from '@/lib/types';
+import { useBusy } from '@/lib/useBusy';
 
 export type BudgetTarget =
   | { type: 'overall'; categoryId: null }
@@ -71,6 +73,8 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
       }),
       [],
     );
+
+    const [busy, run] = useBusy();
 
     const handleSave = async () => {
       const amount = parseFloat(amountText.replace(/[^0-9.]/g, ''));
@@ -139,7 +143,7 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
             <BottomSheetTextInput
               keyboardType="decimal-pad"
               value={amountText}
-              onChangeText={setAmountText}
+              onChangeText={(s) => setAmountText(sanitizeAmountText(s))}
               placeholder="₹0"
               placeholderTextColor={palette.inkSoft}
               style={styles.input}
@@ -161,7 +165,8 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
               <Button
                 label="Remove budget"
                 variant="secondary"
-                onPress={handleDelete}
+                onPress={() => void run(handleDelete)}
+                loading={busy}
                 fullWidth
               />
             ) : null}
@@ -169,7 +174,8 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
               label="Save budget"
               variant="primary"
               icon="check"
-              onPress={handleSave}
+              onPress={() => void run(handleSave)}
+              loading={busy}
               fullWidth
               disabled={!amountText.trim()}
             />

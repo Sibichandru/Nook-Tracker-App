@@ -118,13 +118,19 @@ export interface Settings {
    * Whether the user has opted in to automatic expense capture from bank
    * notifications. Off by default — privacy-respecting opt-in.
    *
-   * When false, the JS-side drain hook is a no-op (queue is never read)
-   * and the dashboard setup banner stays hidden. The native listener
-   * itself stays enabled at the OS level once granted, but its queue
-   * harmlessly accumulates and gets drained the next time the user opts
-   * back in (capped by the native truncation cadence).
+   * Turned on only after the consent prompt (`lib/notifications/consent.ts`).
+   * When false, `allowlist.json` is written as `[]`, so the native listener
+   * (still bound once Notification Access is granted) reads and writes
+   * nothing; turning it off also empties the queue and rejects files. The
+   * drain hook is a no-op and the dashboard setup banner stays hidden.
    */
   notificationCaptureEnabled: boolean;
+  /**
+   * Whether SMS notifications (`SMS_PACKAGES` in `lib/notifications/allowlist.ts`)
+   * are captured too. A separate consent, off by default, only meaningful
+   * while `notificationCaptureEnabled` is on.
+   */
+  smsCaptureEnabled: boolean;
   /**
    * Extra app packages the user has opted into capturing from, on top of the
    * built-in list in `lib/notifications/allowlist.ts`. Additive only — built-ins

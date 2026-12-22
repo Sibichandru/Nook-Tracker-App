@@ -22,6 +22,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { parseISODate } from '@/lib/domain/dates';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Filters, PaymentMethod, Period } from '@/lib/types';
@@ -63,6 +64,7 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
     const currentFilters = useStore((s) => s.filters);
     const setFilters = useStore((s) => s.setFilters);
     const setActivePeriod = useStore((s) => s.setActivePeriod);
+    const activePeriod = useStore((s) => s.ui.activePeriod);
 
     // Local draft so user can tweak before applying
     const [draft, setDraft] = useState<Filters>(currentFilters);
@@ -81,7 +83,7 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
       ref,
       () => ({
         open: () => {
-          setDraft(currentFilters);
+          setDraft({ ...currentFilters, period: activePeriod });
           setMinAmountText(currentFilters.minAmount?.toString() ?? '');
           setMaxAmountText(currentFilters.maxAmount?.toString() ?? '');
           setTagsInput(currentFilters.tags.join(', '));
@@ -90,7 +92,7 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
         },
         close: () => sheetRef.current?.dismiss(),
       }),
-      [currentFilters],
+      [currentFilters, activePeriod],
     );
 
     const renderBackdrop = useCallback(
@@ -153,7 +155,14 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
       setMinAmountText('');
       setMaxAmountText('');
       setTagsInput('');
-      setFilters(DEFAULT_FILTERS);
+      // setFilters merges, so hidden filters must be cleared with explicit undefineds.
+      setFilters({
+        ...DEFAULT_FILTERS,
+        minAmount: undefined,
+        maxAmount: undefined,
+        startDate: undefined,
+        endDate: undefined,
+      });
       setActivePeriod('month');
     };
 
@@ -224,14 +233,14 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
               {datePicker === 'start' ? (
                 <DateTimePicker
                   mode="date"
-                  value={draft.startDate ? new Date(draft.startDate) : new Date()}
+                  value={draft.startDate ? parseISODate(draft.startDate) : new Date()}
                   onChange={handleDateChange('startDate')}
                 />
               ) : null}
               {datePicker === 'end' ? (
                 <DateTimePicker
                   mode="date"
-                  value={draft.endDate ? new Date(draft.endDate) : new Date()}
+                  value={draft.endDate ? parseISODate(draft.endDate) : new Date()}
                   onChange={handleDateChange('endDate')}
                 />
               ) : null}

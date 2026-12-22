@@ -5,6 +5,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
 import { expensesToCSV } from './domain/csv';
+import { toISODate } from './domain/dates.ts';
 import type { Category, Expense } from './types';
 
 export type ExportResult = {
@@ -21,8 +22,8 @@ export async function writeExpensesCSV(
   categoriesById: Map<string, Category>,
 ): Promise<ExportResult> {
   const csv = expensesToCSV(expenses, categoriesById);
-  const date = new Date().toISOString().slice(0, 10);
-  const filename = `nook-export-${date}.csv`;
+  const date = toISODate(new Date());
+  const filename = `alcove-export-${date}.csv`;
   const dir = FileSystem.documentDirectory;
   if (!dir) {
     throw new Error('No document directory available on this platform.');
@@ -45,7 +46,7 @@ export async function shareFile(uri: string, filename: string): Promise<void> {
   }
   await Sharing.shareAsync(uri, {
     mimeType: 'text/csv',
-    dialogTitle: 'Export Nook expenses',
+    dialogTitle: 'Export Alcove expenses',
     UTI: 'public.comma-separated-values-text',
   });
 }

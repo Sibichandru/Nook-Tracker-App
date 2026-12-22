@@ -8,7 +8,7 @@ import {
 } from 'react';
 
 import { configureGoogleSignIn } from './auth';
-import { auth } from './firebase';
+import { FLAGS } from './featureFlags';
 
 type AuthContextValue = {
   user: User | null;
@@ -22,16 +22,30 @@ const AuthContext = createContext<AuthContextValue>({
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [initializing, setInitializing] = useState(true);
+  const [initializing, setInitializing] = useState<boolean>(FLAGS.enableSignIn);
 
   useEffect(() => {
+    if (!FLAGS.enableSignIn) return;
     configureGoogleSignIn();
 
-    const unsubscribe = onAuthStateChanged(auth, (next) => {
-      setUser(next);
-      setInitializing(false);
-    });
-    return unsubscribe;
+    // Loaded on demand: with sign-in off, nothing ever evaluates ./firebase, so
+    // the app never initialises Firebase.
+    let cancelled = false;
+    let unsubscribe = () => {};
+    import('./firebase')
+      .then(({ auth }) => {
+        if (cancelled) return;
+        unsubscribe = onAuthStateChanged(auth, (next) => {
+          setUser(next);
+          setInitializing(false);
+        });
+      })
+      // Don't leave the app on the loader if Firebase fails to start.
+      .catch(() => setInitializing(false));
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, []);
 
   return (

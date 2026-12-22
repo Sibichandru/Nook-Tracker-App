@@ -6,10 +6,11 @@
  * start inserting pending rows.
  *
  * Gated on `settings.notificationCaptureEnabled` — the user must explicitly
- * opt in from Settings. When the flag is off, this is a complete no-op: no
- * allowlist sync, no queue read, no DB writes. When it flips on we run an
- * immediate drain so newly-opt-in users see any captures the native service
- * may have accumulated while permission was granted but capture was off.
+ * opt in from Settings. When the flag is off, the only work is one allowlist
+ * sync (writes `[]`, a no-op when already current) so `allowlist.json` can
+ * never be left capturing behind an off switch; no queue read, no DB writes.
+ * When it flips on we run an immediate drain so captures since the last pass
+ * show up straight away.
  */
 
 import { useEffect, useRef } from 'react';
@@ -34,7 +35,11 @@ export function useDrainOnForeground() {
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;
-    if (!enabled) return;
+    if (!enabled) {
+      // Best-effort, like the sync below: retried on the next launch.
+      syncAllowlist().catch(() => {});
+      return;
+    }
 
     // Repair a listener the system dropped while we were backgrounded. On OEM
     // ROMs that kill background services the permission stays granted but the
@@ -60,8 +65,8 @@ export function useDrainOnForeground() {
       // matches JS, so this is cheap on the hot path.
       inFlight.current = syncAllowlist()
         .catch(() => {
-          // Allowlist sync is best-effort; the native side falls back to its
-          // built-in baseline if the file isn't present.
+          // Allowlist sync is best-effort here; the native side keeps using
+          // the last file written (Settings writes it on every capture change).
         })
         .then(() => drainNotificationQueue())
         .catch(() => {

@@ -1,5 +1,6 @@
 import type { PaymentMethod, TxnType } from '@/lib/types';
 
+import { toISODate } from '../domain/dates.ts';
 import { isAllowedPackage } from './allowlist.ts';
 import { paymentMethodForPackage } from './paymentMap.ts';
 
@@ -79,13 +80,6 @@ function extractMerchant(text: string): string | null {
   return cleaned;
 }
 
-function formatLocalDate(d: Date): string {
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
-}
-
 function formatLocalTime(d: Date): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(
     d.getMinutes(),
@@ -133,7 +127,7 @@ export function parseNotification(
     type,
     merchant,
     paymentMethod: paymentMethodForPackage(raw.packageName, raw.body),
-    date: formatLocalDate(when),
+    date: toISODate(when),
     time: formatLocalTime(when),
     confidence,
     source: 'notification',

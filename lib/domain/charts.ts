@@ -11,7 +11,8 @@ import { subMonths } from 'date-fns/subMonths';
 
 import type { Category, Expense } from '@/lib/types';
 
-const isoDate = (d: Date): string => d.toISOString().slice(0, 10);
+import { parseISODate, toISODate as isoDate } from './dates.ts';
+import { rangeFor } from './periods.ts';
 
 export type DailyTotal = { date: string; amount: number };
 
@@ -71,7 +72,7 @@ export function monthlyTotalsAsDaily(
   }
   for (const e of expenses) {
     if (e.type !== 'expense') continue;
-    const monthKey = format(startOfMonth(new Date(e.date)), 'yyyy-MM-dd');
+    const monthKey = format(startOfMonth(parseISODate(e.date)), 'yyyy-MM-dd');
     if (buckets.has(monthKey)) {
       buckets.set(monthKey, (buckets.get(monthKey) ?? 0) + e.amount);
     }
@@ -104,4 +105,14 @@ export function topCategoryBuckets(
         name: cat?.name ?? 'Other',
       };
     });
+}
+
+/** This calendar month's expense total (callers pass confirmed rows). */
+export function monthSpend(expenses: Expense[], ref: Date = new Date()): number {
+  const { start, end } = rangeFor('month', ref);
+  let sum = 0;
+  for (const e of expenses) {
+    if (e.type === 'expense' && e.date >= start && e.date <= end) sum += e.amount;
+  }
+  return sum;
 }

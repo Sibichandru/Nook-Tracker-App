@@ -1,10 +1,10 @@
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, type TextInput, View } from 'react-native';
 
 import { Chip } from '@/components/ui/Chip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { formatINR } from '@/lib/domain/currency';
+import { formatINR, sanitizeAmountText } from '@/lib/domain/currency';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { TxnType } from '@/lib/types';
 
@@ -28,6 +28,14 @@ export function StepAmount({
   const { palette } = useTheme();
   const styles = makeStyles(palette);
   const inputRef = useRef<TextInput>(null);
+  const [text, setText] = useState(amount === 0 ? '' : String(amount));
+
+  // Chips and edit-open change `amount` from outside; typing keeps them equal.
+  useEffect(() => {
+    if (amount !== (parseFloat(text) || 0)) {
+      setText(amount === 0 ? '' : String(amount));
+    }
+  }, [amount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isIncome = type === 'income';
   const amountColor = isIncome ? palette.positive : palette.ink;
@@ -72,11 +80,11 @@ export function StepAmount({
         // but doesn't propagate the TextInput type in its public API.
         ref={inputRef}
         keyboardType="decimal-pad"
-        value={amount === 0 ? '' : String(amount)}
+        value={text}
         onChangeText={(s) => {
-          const cleaned = s.replace(/[^0-9.]/g, '');
-          const n = parseFloat(cleaned);
-          onAmountChange(isNaN(n) ? 0 : n);
+          const cleaned = sanitizeAmountText(s);
+          setText(cleaned);
+          onAmountChange(parseFloat(cleaned) || 0);
         }}
         style={styles.hiddenInput}
         accessibilityLabel="Amount"

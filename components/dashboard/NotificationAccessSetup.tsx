@@ -140,8 +140,8 @@ export function NotificationAccessSetup() {
           </Text>
           <Text style={styles.subtitle}>
             {granted
-              ? 'Notification access is on, but this phone can still stop Nook from listening in the background. These two steps prevent that.'
-              : 'Grant access so Nook can log expenses from your bank and UPI notifications.'}
+              ? 'Notification access is on, but this phone can still stop Alcove from listening in the background. These two steps prevent that.'
+              : 'Grant access so Alcove can log expenses from your bank and UPI notifications.'}
           </Text>
         </View>
         <Pressable
@@ -175,7 +175,7 @@ export function NotificationAccessSetup() {
             palette={palette}
             accent={accent.base}
             title="Turn on Notification Access"
-            body="Find Nook in the list and flip the toggle on. Confirm “Allow” when prompted."
+            body="Find Alcove in the list and flip the toggle on. Confirm “Allow” when prompted."
             ctaLabel="Open Notification Access"
             onPress={openPermissionSettings}
           />
@@ -186,8 +186,8 @@ export function NotificationAccessSetup() {
             palette={palette}
             accent={accent.base}
             title="Stop battery optimisation"
-            body="Your phone can shut Nook's listener down in the background. Tap below and choose “Allow”."
-            ctaLabel="Allow background activity"
+            body="Tap below, switch the list to “All apps”, find Alcove and choose “Don't optimise”."
+            ctaLabel="Open battery settings"
             onPress={requestIgnoreBatteryOptimizations}
           />
         ) : null}
@@ -197,7 +197,7 @@ export function NotificationAccessSetup() {
             palette={palette}
             accent={accent.base}
             title="Enable Autostart"
-            body="Turn Autostart on for Nook, then lock Nook in the Recents screen (swipe up, long-press Nook, tap the padlock). Without this the listener never starts."
+            body="Turn Autostart on for Alcove, then lock Alcove in the Recents screen (swipe up, long-press Alcove, tap the padlock). Without this the listener never starts."
             ctaLabel="Open Autostart settings"
             onPress={openAutostartSettings}
           />
@@ -206,7 +206,7 @@ export function NotificationAccessSetup() {
           index={nextStep()}
           palette={palette}
           accent={accent.base}
-          title="Return to Nook"
+          title="Return to Alcove"
           body="This card disappears automatically once capture is set up. Settings → Manage captured apps shows whether it's working."
         />
       </View>

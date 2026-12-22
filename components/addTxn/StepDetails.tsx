@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Field } from '@/components/ui/Field';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { toISODate } from '@/lib/domain/dates';
 import type { TransactionDraft } from '@/lib/domain/transactionDraft';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { PaymentMethod } from '@/lib/types';
@@ -54,7 +55,7 @@ export function StepDetails({
 
   const handleDateChange = (e: DateTimePickerEvent, d?: Date) => {
     if (e.type === 'set' && d) {
-      onPatch({ date: d.toISOString().slice(0, 10) });
+      onPatch({ date: toISODate(d) });
       setPickerMode('time');
     } else {
       setPickerMode('idle');

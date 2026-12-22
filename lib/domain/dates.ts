@@ -3,15 +3,28 @@
  * produces 'Today' / 'Yesterday' / 'Wed, 22 Apr' style labels in en-IN locale.
  */
 
-const toISODate = (d: Date): string => d.toISOString().split('T')[0];
+/**
+ * Local-calendar `YYYY-MM-DD`. Never use `toISOString()` for date keys — it
+ * gives the UTC day, which is off by one around local midnight (e.g. IST).
+ */
+export const toISODate = (d: Date): string => {
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+};
 
-export function fmtDay(iso: string): string {
-  const today = new Date();
-  const d = new Date(iso);
-  if (toISODate(d) === toISODate(today)) return 'Today';
+/** Parses `YYYY-MM-DD` as local midnight (`new Date(iso)` would be UTC). */
+export const parseISODate = (iso: string): Date => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
+export function fmtDay(iso: string, today: Date = new Date()): string {
+  const d = parseISODate(iso);
+  if (iso === toISODate(today)) return 'Today';
   const yest = new Date(today);
   yest.setDate(today.getDate() - 1);
-  if (toISODate(d) === toISODate(yest)) return 'Yesterday';
+  if (iso === toISODate(yest)) return 'Yesterday';
   return d.toLocaleDateString('en-IN', {
     weekday: 'short',
     day: 'numeric',

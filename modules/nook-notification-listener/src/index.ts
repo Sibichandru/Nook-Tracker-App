@@ -146,7 +146,7 @@ export function isIgnoringBatteryOptimizations(): boolean {
   return callNative('isIgnoringBatteryOptimizations', true);
 }
 
-/** Opens the system "ignore battery optimizations" confirmation dialog. */
+/** Opens the system battery-optimisation list, where the user exempts the app. */
 export function requestIgnoreBatteryOptimizations(): boolean {
   if (Platform.OS !== 'android') return false;
   return callNative('requestIgnoreBatteryOptimizations', false);

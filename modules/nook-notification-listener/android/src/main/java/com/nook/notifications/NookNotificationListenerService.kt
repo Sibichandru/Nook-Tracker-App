@@ -17,12 +17,15 @@ import java.util.TimeZone
 
 /**
  * Captures notifications from allowlisted banking/payment apps and appends a
- * single JSON object per line to `<filesDir>/pending-notifications.jsonl`.
+ * single JSON object per line to `<filesDir>/pending-notifications.jsonl`,
+ * up to {@link MAX_QUEUE_BYTES}; past that, new captures are dropped until JS
+ * drains the queue.
  *
- * Also writes every event (connected, disconnected, every received notification
- * with its allowlist decision) to `<filesDir>/listener-debug.log`. That file is
- * surfaced in the dev screen so the user can see live capture activity without
- * plugging into a laptop for `adb logcat`.
+ * Also writes connected/disconnected events and, while capture is on, each
+ * received notification's allowlist decision to `<filesDir>/listener-debug.log`
+ * — package names and decisions only, never notification text. That file is
+ * surfaced in the app so the user can see capture activity without plugging
+ * into a laptop for `adb logcat`.
  *
  * The JS side drains the JSONL queue on app foreground (iter 34). We deliberately
  * keep this service dumb — no parsing, no SQLite, no IPC. Java-side allowlist
@@ -30,12 +33,12 @@ import java.util.TimeZone
  * majority of unrelated notifications before any disk write happens.
  *
  * Allowlist source of truth:
- *   - JS writes `<filesDir>/allowlist.json` at app launch (a JSON array of
- *     package strings)
- *   - This service reads that file with mtime-based cache invalidation. New
- *     packages added in JS take effect on the very next notification.
- *   - {@link BUILTIN_ALLOWLIST} below is the fallback used until JS has written
- *     the file (first launch, between rebuild and first JS load, etc.).
+ *   - JS writes `<filesDir>/allowlist.json` (a JSON array of package strings)
+ *     with exactly what the user has consented to: `[]` while capture is off.
+ *   - This service reads that file with mtime-based cache invalidation, so a
+ *     change in JS takes effect on the very next notification.
+ *   - A missing, empty or unreadable file means capture is off: the service
+ *     returns before reading, logging or writing anything.
  */
 class NookNotificationListenerService : NotificationListenerService() {
   companion object {
@@ -44,6 +47,7 @@ class NookNotificationListenerService : NotificationListenerService() {
     private const val DEBUG_LOG_FILENAME = "listener-debug.log"
     private const val ALLOWLIST_FILENAME = "allowlist.json"
     private const val MAX_DEBUG_LOG_BYTES = 64 * 1024 // 64 KB rolling cap
+    private const val MAX_QUEUE_BYTES = 256 * 1024 // stop appending past this
 
     private val QUEUE_LOCK = Any()
     private val DEBUG_LOCK = Any()
@@ -85,29 +89,6 @@ class NookNotificationListenerService : NotificationListenerService() {
         ComponentName(context, NookNotificationListenerService::class.java)
       )
     }
-
-    /**
-     * Hardcoded baseline used until JS writes its preferred set to disk. Kept
-     * in sync with lib/notifications/allowlist.ts so first-launch behaviour
-     * matches what the JS-managed allowlist will set on the next foreground.
-     */
-    private val BUILTIN_ALLOWLIST = setOf(
-      "com.phonepe.app",
-      "com.google.android.apps.nbu.paisa.user",
-      "net.one97.paytm",
-      "in.org.npci.upiapp",
-      "com.dreamplug.androidapp",
-      "com.cred.app",
-      "com.amazon.mShop.android.shopping",
-      "com.csam.icici.bank.imobile",
-      "com.snapwork.hdfc",
-      "com.sbi.SBIFreedomPlus",
-      "com.axis.mobile",
-      "com.kotak.bank.android",
-      "com.idfcfirstbank.optimus",
-      "com.americanexpress.android.acctsvcs.in",
-      "com.sbicard.epay"
-    )
   }
 
   private val timestampFormatter by lazy {
@@ -123,8 +104,8 @@ class NookNotificationListenerService : NotificationListenerService() {
   /**
    * Returns the current allowlist. Reads `<filesDir>/allowlist.json` once and
    * caches the parsed set; reloads only when the file's lastModified changes.
-   * Falls back to {@link BUILTIN_ALLOWLIST} when the file is missing or
-   * corrupt so the service is never gated by a JS-side bug.
+   * Missing, empty or corrupt ⇒ empty set: capture the user hasn't switched
+   * on in JS must not happen, even if that means a JS bug stops capture.
    */
   private fun currentAllowlist(): Set<String> {
     val file = File(filesDir, ALLOWLIST_FILENAME)
@@ -136,7 +117,7 @@ class NookNotificationListenerService : NotificationListenerService() {
           cachedAllowlistMtime = -1L
         }
       }
-      return BUILTIN_ALLOWLIST
+      return emptySet()
     }
     val mtime = file.lastModified()
     val cached = cachedAllowlist
@@ -155,26 +136,24 @@ class NookNotificationListenerService : NotificationListenerService() {
           val pkg = arr.optString(i, null)
           if (!pkg.isNullOrBlank()) pkgs.add(pkg)
         }
-        if (pkgs.isEmpty()) {
-          // Empty array would silently disable capture — prefer the baseline
-          // to a fully-deaf service.
-          Log.w(TAG, "allowlist.json parsed to empty set; falling back to baseline")
-          cachedAllowlist = BUILTIN_ALLOWLIST
-        } else {
-          cachedAllowlist = pkgs
-        }
+        cachedAllowlist = pkgs
         cachedAllowlistMtime = mtime
-        cachedAllowlist!!
+        pkgs
       } catch (e: Exception) {
-        Log.e(TAG, "Failed to parse allowlist.json; falling back to baseline", e)
-        cachedAllowlist = BUILTIN_ALLOWLIST
+        Log.e(TAG, "Failed to parse allowlist.json; capturing nothing", e)
+        val none = emptySet<String>()
+        cachedAllowlist = none
         cachedAllowlistMtime = mtime
-        BUILTIN_ALLOWLIST
+        none
       }
     }
   }
 
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
+    // Capture off (JS wrote `[]`) or never set up: read, log and write nothing.
+    val allowlist = currentAllowlist()
+    if (allowlist.isEmpty()) return
+
     val notification = sbn ?: run {
       appendDebugLog("POSTED sbn=null")
       return
@@ -184,11 +163,18 @@ class NookNotificationListenerService : NotificationListenerService() {
       return
     }
 
-    if (pkg !in currentAllowlist()) {
+    if (pkg !in allowlist) {
       // Log only the first sighting per package — see loggedUnknownPackages.
       if (loggedUnknownPackages.add(pkg)) {
         appendDebugLog("POSTED pkg=$pkg decision=dropped reason=not_allowlisted")
       }
+      return
+    }
+
+    // A queue nobody drains must not grow without bound. Checked before the
+    // text is read, so a full queue reads nothing.
+    if (File(filesDir, QUEUE_FILENAME).length() > MAX_QUEUE_BYTES) {
+      appendDebugLog("POSTED pkg=$pkg decision=dropped reason=queue_full")
       return
     }
 
@@ -201,7 +187,7 @@ class NookNotificationListenerService : NotificationListenerService() {
     val title = extras.getString(Notification.EXTRA_TITLE) ?: ""
     val body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
     if (body.isBlank()) {
-      appendDebugLog("POSTED pkg=$pkg decision=dropped reason=blank_body title=${title.take(40)}")
+      appendDebugLog("POSTED pkg=$pkg decision=dropped reason=blank_body")
       return
     }
 
@@ -232,7 +218,7 @@ class NookNotificationListenerService : NotificationListenerService() {
     }
 
     if (accepted) {
-      appendDebugLog("POSTED pkg=$pkg decision=accepted title=${title.take(40)}")
+      appendDebugLog("POSTED pkg=$pkg decision=accepted")
     }
   }
 

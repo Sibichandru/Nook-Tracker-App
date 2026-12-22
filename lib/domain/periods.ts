@@ -22,9 +22,9 @@ import { subYears } from 'date-fns/subYears';
 
 import type { Period } from '@/lib/types';
 
-export type DateRange = { start: string; end: string };
+import { toISODate as isoDate } from './dates.ts';
 
-const isoDate = (d: Date): string => d.toISOString().slice(0, 10);
+export type DateRange = { start: string; end: string };
 
 export function rangeFor(period: Period, ref: Date = new Date()): DateRange {
   switch (period) {

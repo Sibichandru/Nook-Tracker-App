@@ -7,6 +7,8 @@ import { type Palette, useTheme } from '@/lib/theme';
 
 type DonutChartProps = {
   buckets: CategoryBucket[];
+  /** Centre label; defaults to the sum of `buckets`. */
+  total?: number;
   height?: number;
 };
 
@@ -15,10 +17,11 @@ const STROKE_WIDTH = 14;
 const SVG_SIZE = (RADIUS + STROKE_WIDTH / 2) * 2 + 4;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-export function DonutChart({ buckets, height = 140 }: DonutChartProps) {
+export function DonutChart({ buckets, total: totalProp, height = 140 }: DonutChartProps) {
   const { palette } = useTheme();
   const styles = makeStyles(palette);
   const total = buckets.reduce((sum, b) => sum + b.amount, 0);
+  const centreTotal = totalProp ?? total;
 
   // Pre-compute slice metadata so the loop body stays simple.
   const slices: { color: string; length: number; offset: number }[] = [];
@@ -69,7 +72,7 @@ export function DonutChart({ buckets, height = 140 }: DonutChartProps) {
         <View style={styles.centerLabel}>
           <Text style={styles.totalLabel}>TOTAL</Text>
           <Text style={styles.totalAmount}>
-            {formatINR(total, { compact: true })}
+            {formatINR(centreTotal, { compact: true })}
           </Text>
         </View>
       </View>

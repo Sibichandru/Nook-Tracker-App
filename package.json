@@ -11,10 +11,13 @@
     "icons": "./scripts/gen-icons.sh",
     "check": "tsc --noEmit && expo lint",
     "tunnel": "./scripts/dev-tunnel.sh",
-    "build:dev:local": "GOOGLE_SERVICES_JSON=$PWD/google-services.json eas build --profile development --platform android --local",
-    "build:prod:local": "GOOGLE_SERVICES_JSON=$PWD/google-services.json eas build --profile production --platform android --local",
+    "build:dev:local": "eas build --profile development --platform android --local",
+    "build:prod:local": "eas build --profile production --platform android --local",
     "smoke:parser": "node --experimental-strip-types lib/notifications/__smoke__/parserSmoke.ts",
-    "smoke:recurring": "node --experimental-strip-types lib/domain/__smoke__/recurringSmoke.ts"
+    "smoke:dates": "TZ=Asia/Kolkata node --experimental-strip-types lib/domain/__smoke__/datesSmoke.ts && TZ=America/Los_Angeles node --experimental-strip-types lib/domain/__smoke__/datesSmoke.ts",
+    "smoke:recurring": "node --experimental-strip-types lib/domain/__smoke__/recurringSmoke.ts",
+    "smoke:capture": "node --experimental-strip-types lib/notifications/__smoke__/captureSmoke.ts",
+    "smoke:data": "node --experimental-strip-types lib/domain/__smoke__/dataSmoke.ts"
   },
   "dependencies": {
     "@expo-google-fonts/dm-serif-display": "^0.4.2",

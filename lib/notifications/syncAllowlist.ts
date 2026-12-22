@@ -1,11 +1,12 @@
 /**
- * Writes the current JS-side allowlist ({@link ALLOWED_PACKAGES}) to the
- * native service's allowlist file. The Kotlin side picks up changes by mtime
- * on the next notification — no rebuild needed when packages change.
+ * Writes what the user has consented to capture ({@link effectivePackages}) to
+ * the native service's allowlist file. The Kotlin side picks up changes by
+ * mtime on the next notification — no rebuild needed when packages change.
+ * While capture is off this writes `[]`, which is what stops the native
+ * service reading or writing anything.
  *
- * Called once on app launch (from {@link useDrainOnForeground}); also exposed
- * to the dev screen so the user can re-sync manually after editing the JS
- * source and reloading Metro.
+ * Called on every foreground (from {@link useDrainOnForeground}), after every
+ * capture change in Settings and the app picker, and from the dev screen.
  *
  * Idempotent: if the file already contains the same packages we'd write,
  * skip the write so the mtime doesn't change unnecessarily (the native side
@@ -19,7 +20,7 @@ import { getAllowlistPath } from 'nook-notification-listener';
 
 import { useStore } from '@/lib/store';
 
-import { ALLOWED_PACKAGES } from './allowlist';
+import { effectivePackages } from './allowlist';
 
 export type SyncAllowlistResult =
   | { status: 'noop'; reason: 'unsupported-platform' | 'no-native-path' | 'already-current' }
@@ -34,17 +35,11 @@ export async function syncAllowlist(): Promise<SyncAllowlistResult> {
     return { status: 'noop', reason: 'no-native-path' };
   }
   const uri = path.startsWith('file://') ? path : `file://${path}`;
-  // Built-ins plus the user's own additions. Read from the store at call time
-  // rather than taken as a parameter, so every caller (including the foreground
-  // drain, whose effect doesn't re-run when the list changes) always writes the
-  // current list.
-  //
-  // Sort so order is deterministic regardless of Set iteration semantics —
-  // makes the "already-current" comparison stable.
-  const userPackages = useStore.getState().settings.notificationPackages;
-  const packages = Array.from(
-    new Set([...ALLOWED_PACKAGES, ...userPackages]),
-  ).sort();
+  // Read from the store at call time rather than taken as a parameter, so
+  // every caller (including the foreground drain, whose effect doesn't re-run
+  // when the list changes) always writes the current consent. Sorted, so the
+  // "already-current" comparison is stable.
+  const packages = effectivePackages(useStore.getState().settings);
   const next = JSON.stringify(packages);
 
   try {

@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   seededAt: null,
   notificationCaptureEnabled: false,
+  smsCaptureEnabled: false,
   notificationPackages: [],
   pendingReminderEnabled: false,
 };

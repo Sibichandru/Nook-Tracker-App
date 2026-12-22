@@ -26,7 +26,7 @@ export function CategoryManager() {
   const handleDelete = (id: string, name: string) => {
     Alert.alert(
       `Delete "${name}"?`,
-      'Expenses already tagged with this category will become uncategorized.',
+      'Expenses and recurring rules in this category become Uncategorized. Its budget is removed.',
       [
         { text: 'Cancel', style: 'cancel' },
         {

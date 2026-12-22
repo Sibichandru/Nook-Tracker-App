@@ -92,9 +92,27 @@ export const CategoriesRepo = {
     );
   },
 
+  /**
+   * Deletes a category without leaving dangling references: its expenses and
+   * recurring rules move to 'uncategorized' and its budgets are removed, all
+   * in one transaction. 'uncategorized' itself is the fallback and is never
+   * deleted.
+   */
   async delete(id: string): Promise<void> {
+    if (id === 'uncategorized') return;
     const db = await getDatabase();
-    await db.runAsync('DELETE FROM categories WHERE id = ?', [id]);
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        "UPDATE expenses SET category_id = 'uncategorized' WHERE category_id = ?",
+        [id],
+      );
+      await db.runAsync(
+        "UPDATE recurring_expenses SET category_id = 'uncategorized' WHERE category_id = ?",
+        [id],
+      );
+      await db.runAsync('DELETE FROM budgets WHERE category_id = ?', [id]);
+      await db.runAsync('DELETE FROM categories WHERE id = ?', [id]);
+    });
   },
 
   /**

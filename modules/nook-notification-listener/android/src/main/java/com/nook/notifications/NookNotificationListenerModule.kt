@@ -122,7 +122,7 @@ class NookNotificationListenerModule : Module() {
     }
 
     // Battery optimization is the usual reason a listener gets killed on
-    // Xiaomi/Realme/Oppo builds. Exempting the app is a one-tap system dialog.
+    // Xiaomi/Realme/Oppo builds.
     Function("isIgnoringBatteryOptimizations") {
       try {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -134,10 +134,12 @@ class NookNotificationListenerModule : Module() {
       }
     }
 
+    // Opens the system battery-optimisation list rather than the one-tap
+    // exemption dialog: that dialog needs a manifest permission Play
+    // restricts. The user finds the app and picks "Don't optimise".
     Function("requestIgnoreBatteryOptimizations") {
       try {
-        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-          .setData(Uri.parse("package:${context.packageName}"))
+        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
           .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
         true

@@ -6,6 +6,8 @@
 
 import type { Expense, PaymentMethod, TxnType } from '@/lib/types';
 
+import { toISODate } from './dates.ts';
+
 export type TransactionDraft = {
   amount: number;
   type: TxnType;
@@ -31,7 +33,7 @@ export function emptyDraft(now: Date = new Date()): TransactionDraft {
     paymentMethod: 'upi',
     note: null,
     tags: [],
-    date: now.toISOString().slice(0, 10),
+    date: toISODate(now),
     time: now.toTimeString().slice(0, 5),
   };
 }

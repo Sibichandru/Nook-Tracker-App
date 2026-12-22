@@ -27,7 +27,9 @@ import {
   type User,
 } from "firebase/auth";
 
-import { auth } from "./firebase";
+// ./firebase is imported inside the functions, not here: importing this module
+// (Settings does, for signOutAll) must not initialise Firebase while sign-in is
+// switched off.
 
 const WEB_CLIENT_ID =
   "989000273329-l6ohdfil4n89cv1fc20i83v9c35s8pfg.apps.googleusercontent.com";
@@ -59,6 +61,7 @@ export async function signInWithGoogle(): Promise<User | null> {
       throw new Error("Google Sign-In did not return an ID token.");
     }
 
+    const { auth } = await import("./firebase");
     const credential = GoogleAuthProvider.credential(idToken);
     const userCredential = await signInWithCredential(auth, credential);
     return userCredential.user;
@@ -75,6 +78,7 @@ export async function signInWithGoogle(): Promise<User | null> {
 }
 
 export async function signOutAll(): Promise<void> {
+  const { auth } = await import("./firebase");
   await firebaseSignOut(auth);
   try {
     await GoogleSignin.signOut();

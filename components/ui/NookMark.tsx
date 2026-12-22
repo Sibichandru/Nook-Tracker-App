@@ -242,7 +242,7 @@ export function NookWordmark({
         color: color ?? palette.ink,
       }}
     >
-      Nook
+      Alcove
     </Text>
   );
 }

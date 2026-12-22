@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { Rect, Svg } from 'react-native-svg';
 
 import type { DailyTotal } from '@/lib/domain/charts';
+import { toISODate } from '@/lib/domain/dates';
 import { useTheme } from '@/lib/theme';
 
 type BarChartProps = {
@@ -17,7 +18,7 @@ const MIN_BAR_HEIGHT = 2;
 export function BarChart({ data, height = 140 }: BarChartProps) {
   const { accent } = useTheme();
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = toISODate(new Date());
   const max = Math.max(...data.map((d) => d.amount), 1);
   const barCount = data.length;
   const totalGap = (barCount - 1) * BAR_GAP;

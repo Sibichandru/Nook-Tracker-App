@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Card } from '@/components/ui/Card';
 import {
   dailyTotals,
+  monthSpend,
   topCategoryBuckets,
 } from '@/lib/domain/charts';
 import { formatINR } from '@/lib/domain/currency';
@@ -62,6 +63,7 @@ export function HeroCard({ label, total, trendPct, expenses }: HeroCardProps) {
         allExpenses,
         categoriesById,
         total,
+        monthSpend(allExpenses),
         overallBudget?.amount ?? 0,
       ),
     [activeChart, expenses, allExpenses, categoriesById, total, overallBudget],
@@ -99,6 +101,7 @@ function renderChart(
   expensesInPeriod: Expense[],
   allExpenses: Expense[],
   categoriesById: Map<string, Category>,
+  total: number,
   used: number,
   monthlyBudget: number,
 ) {
@@ -110,7 +113,7 @@ function renderChart(
     }
     case 'donut': {
       const buckets = topCategoryBuckets(expensesInPeriod, categoriesById);
-      return <DonutChart buckets={buckets} />;
+      return <DonutChart buckets={buckets} total={total} />;
     }
     case 'line': {
       const data = dailyTotals(allExpenses, 30);

@@ -11,16 +11,18 @@ import {
 import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/ui/Button';
 import { NookLoadingScreen } from '@/components/ui/NookLoadingScreen';
 import { AuthProvider } from '@/lib/auth-context';
 import { useDrainOnForeground } from '@/lib/notifications/useDrainOnForeground';
 import { usePendingReminder } from '@/lib/notifications/usePendingReminder';
 import { useStore } from '@/lib/store';
-import { ThemeProvider } from '@/lib/theme';
+import { ThemeProvider, useTheme } from '@/lib/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   // best effort — splash will still hide automatically if this throws
@@ -64,24 +66,57 @@ export default function RootLayout() {
 /**
  * Blocks render until the local store has loaded data from SQLite. Lives here
  * (rather than in lib/store) so it can use the theme palette for the splash
- * placeholder.
+ * placeholder. If loading fails it says so and offers a retry, instead of
+ * leaving the user on the loader forever.
  */
 function HydrationGate({ children }: { children: ReactNode }) {
+  const { palette } = useTheme();
   const hydrated = useStore((s) => s.hydrated);
   const hydrate = useStore((s) => s.hydrate);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    hydrate().catch((e) => {
-      // Surface to console for now; iteration 29 (polish) adds an error UI.
+  const load = useCallback(() => {
+    setError(null);
+    hydrate().catch((e: unknown) => {
       console.error('Store hydration failed:', e);
+      setError(e instanceof Error ? e.message : String(e));
     });
   }, [hydrate]);
 
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (error !== null) {
+    return (
+      <View style={[styles.errorRoot, { backgroundColor: palette.bg }]}>
+        <Text style={[styles.errorTitle, { color: palette.ink }]}>
+          {"Couldn't open your data"}
+        </Text>
+        <Text style={[styles.errorBody, { color: palette.inkMuted }]}>
+          {error}
+        </Text>
+        <Button label="Try again" onPress={load} />
+      </View>
+    );
+  }
   if (!hydrated) {
     return <NookLoadingScreen />;
   }
   return <>{children}</>;
 }
+
+const styles = StyleSheet.create({
+  errorRoot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    padding: 32,
+  },
+  errorTitle: { fontFamily: 'DMSerifDisplay_400Regular', fontSize: 22 },
+  errorBody: { fontFamily: 'Inter_400Regular', fontSize: 13, textAlign: 'center' },
+});
 
 /**
  * Mount-only effect host for the notification queue drain and the pending

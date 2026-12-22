@@ -40,6 +40,7 @@ import {
   ALLOWED_PACKAGES,
   isAllowedPackage,
   normalizePackageName,
+  SMS_PACKAGES,
 } from '@/lib/notifications/allowlist';
 import {
   buildDiagnosticsReport,
@@ -83,9 +84,10 @@ export default function NotificationAppsScreen() {
 
   // The native side logs a package as not-allowlisted only once per connection
   // and never revisits that when the allowlist changes, so an app the user just
-  // added would otherwise linger in the "add" list.
+  // added would otherwise linger in the "add" list. SMS apps are never offered
+  // here: they need the separate SMS consent in Settings.
   const addable = (snap?.seenPackages ?? []).filter(
-    (p) => !isAllowedPackage(p, userPackages),
+    (p) => !isAllowedPackage(p, userPackages) && !SMS_PACKAGES.has(p),
   );
 
   const applyPackages = async (next: string[], note: string) => {
@@ -138,7 +140,7 @@ export default function NotificationAppsScreen() {
     try {
       const dir = FileSystem.documentDirectory;
       if (!dir) throw new Error('No document directory available.');
-      const uri = `${dir}nook-notification-diagnostics.txt`;
+      const uri = `${dir}alcove-notification-diagnostics.txt`;
       await FileSystem.writeAsStringAsync(uri, buildDiagnosticsReport(snap), {
         encoding: FileSystem.EncodingType.UTF8,
       });
@@ -147,7 +149,7 @@ export default function NotificationAppsScreen() {
       }
       await Sharing.shareAsync(uri, {
         mimeType: 'text/plain',
-        dialogTitle: 'Nook notification diagnostics',
+        dialogTitle: 'Alcove notification diagnostics',
       });
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e));
@@ -199,7 +201,7 @@ export default function NotificationAppsScreen() {
 
         {snap && !snap.batteryExempt ? (
           <Button
-            label="Allow background activity"
+            label="Battery settings"
             variant="secondary"
             onPress={requestIgnoreBatteryOptimizations}
             disabled={busy}
@@ -258,10 +260,12 @@ export default function NotificationAppsScreen() {
         ) : null}
 
         <Text style={styles.sectionLabel}>
-          Built-in apps ({ALLOWED_PACKAGES.size})
+          Built-in apps (
+          {[...ALLOWED_PACKAGES].filter((p) => !SMS_PACKAGES.has(p)).length})
         </Text>
         <Text style={styles.hint}>
-          Major UPI apps, banks, card issuers and SMS are always captured.
+          Major UPI apps, banks and card issuers. SMS is a separate switch in
+          Settings.
         </Text>
 
         <Button

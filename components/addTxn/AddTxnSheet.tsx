@@ -32,6 +32,7 @@ import {
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Expense } from '@/lib/types';
+import { useBusy } from '@/lib/useBusy';
 
 import { StepAmount } from './StepAmount';
 import { StepCategory } from './StepCategory';
@@ -65,6 +66,7 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
     const updateExpense = useStore((s) => s.updateExpense);
     const deleteExpense = useStore((s) => s.deleteExpense);
     const rejectExpense = useStore((s) => s.rejectExpense);
+    const [busy, run] = useBusy();
 
     useImperativeHandle(
       ref,
@@ -91,10 +93,11 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
     const handleSave = async () => {
       const errors = validateForSave(state.draft);
       if (Object.keys(errors).length > 0) {
-        dispatch({ type: 'set-errors', errors });
-        // Send user back to the step that has the first error
+        // Send user back to the step that has the first error; go-to first so
+        // it can't clear the errors we set next.
         const target: SheetStep = errors.amount ? 0 : errors.categoryId ? 1 : 2;
         dispatch({ type: 'go-to', step: target });
+        dispatch({ type: 'set-errors', errors });
         return;
       }
       // categoryId is guaranteed non-null after validateForSave passed
@@ -110,9 +113,7 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
         tags: state.draft.tags,
         date: state.draft.date,
         time: state.draft.time,
-        source: 'manual' as const,
         status: 'confirmed' as const,
-        recurringId: null,
       };
 
       try {
@@ -124,7 +125,11 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
         ) {
           await updateExpense(state.initial.id, payload);
         } else {
-          await addExpense(payload);
+          await addExpense({
+            ...payload,
+            source: 'manual',
+            recurringId: null,
+          });
         }
         Haptics.notificationAsync(
           Haptics.NotificationFeedbackType.Success,
@@ -166,7 +171,7 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
       if (state.mode !== 'review' || !state.initial) return;
       Alert.alert(
         'Reject this detection?',
-        'It will be hidden from your timeline. You can restore it later from search.',
+        'It will be removed from your pending list and its message text deleted.',
         [
           { text: 'Cancel', style: 'cancel' },
           {
@@ -193,7 +198,7 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
         dispatch({ type: 'next' });
         return;
       }
-      void handleSave();
+      void run(handleSave);
     };
 
     const handleBack = () => {
@@ -309,6 +314,7 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
                 state.mode === 'review' &&
                 state.draft.categoryId === 'uncategorized'
               }
+              loading={busy}
               fullWidth
             />
           </View>

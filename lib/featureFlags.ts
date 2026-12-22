@@ -30,6 +30,10 @@ export const FLAGS = {
   // Synthetic pending-tray seeder. Off in v1.5 — real captures come from the
   // native listener; the sandbox isn't useful to ship.
   enableDevPending: false,
+  // Sign-in returns when sync ships. Turning it back on also requires restoring
+  // android.googleServicesFile, the google-signin plugin entry in app.json, and
+  // app.config.js (all as they were at tag v1.7).
+  enableSignIn: false,
 } as const;
 
 export type FeatureFlag = keyof typeof FLAGS;

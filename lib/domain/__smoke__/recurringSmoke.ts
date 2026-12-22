@@ -14,7 +14,11 @@
 
 import { strict as assert } from 'node:assert';
 
-import { computeOccurrences, describeFrequency } from '../recurring.ts';
+import {
+  computeOccurrences,
+  describeFrequency,
+  resumeCursor,
+} from '../recurring.ts';
 import type { RecurringExpense } from '../../types.ts';
 
 const checks: { name: string; run: () => void }[] = [];
@@ -243,6 +247,51 @@ check('describeFrequency: monthly, with and without interval', () => {
     ),
     'Every month on the 21st',
   );
+});
+
+// ── resumeCursor ─────────────────────────────────────────────────────────
+
+check('resumeCursor: daily resumes from yesterday, so only today generates', () => {
+  const r = rule({
+    frequency: 'daily',
+    startDate: '2026-01-01',
+    lastGenerated: '2026-01-05',
+  });
+  assert.equal(resumeCursor(r, new Date('2026-02-10')), '2026-02-09');
+  assert.deepEqual(
+    computeOccurrences({ ...r, lastGenerated: '2026-02-09' }, new Date('2026-02-10')),
+    ['2026-02-10'],
+  );
+});
+
+check('resumeCursor: monthly lands on the last occurrence before today', () => {
+  // Paused rule: resumeCursor must look past `active: false`.
+  const r = rule({
+    frequency: 'monthly',
+    byMonthDay: 25,
+    lastGenerated: '2026-01-25',
+    active: false,
+  });
+  assert.equal(resumeCursor(r, new Date('2026-03-18')), '2026-02-25');
+});
+
+check('resumeCursor: a pause longer than one guard pass (366 days)', () => {
+  const r = rule({
+    frequency: 'daily',
+    startDate: '2025-01-01',
+    lastGenerated: '2025-01-01',
+  });
+  assert.equal(resumeCursor(r, new Date('2026-06-01')), '2026-05-31');
+});
+
+check('resumeCursor: start in the future and never generated stays null', () => {
+  const r = rule({
+    frequency: 'daily',
+    startDate: '2026-12-01',
+    lastGenerated: null,
+    active: false,
+  });
+  assert.equal(resumeCursor(r, new Date('2026-06-01')), null);
 });
 
 // ── runner ───────────────────────────────────────────────────────────────

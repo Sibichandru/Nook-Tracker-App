@@ -20,6 +20,8 @@ import {
   RecurringRepo,
   SettingsRepo,
 } from './db/repositories';
+import { getDatabase } from './db/database';
+import { dedupeImport, type ImportedExpense } from './domain/csv';
 import { computeOccurrences } from './domain/recurring';
 import { DEFAULT_SETTINGS } from './domain/settings';
 import type {
@@ -61,6 +63,13 @@ type StoreActions = {
     patch: Partial<Omit<Expense, 'id' | 'createdAt'>>,
   ) => Promise<void>;
   deleteExpense: (id: string) => Promise<void>;
+  /**
+   * Inserts CSV rows in one transaction, skipping rows that already exist
+   * (same date, time, amount, type and merchant).
+   */
+  importExpenses: (
+    rows: ImportedExpense[],
+  ) => Promise<{ added: number; skipped: number }>;
   /**
    * Flip a pending detection to confirmed. Optional patch lets the review
    * sheet apply field edits in the same write (e.g. picking a real category
@@ -127,58 +136,91 @@ const DEFAULT_UI: UIState = {
   activeCategoryFilter: null,
 };
 
+/** Newest first, matching the repo's `ORDER BY date DESC, time DESC`. */
+const sortExpenses = (a: Expense, b: Expense): number => {
+  if (a.date !== b.date) return a.date > b.date ? -1 : 1;
+  if (a.time !== b.time) return a.time > b.time ? -1 : 1;
+  return 0;
+};
+
 const sortCategories = (cats: Category[]): Category[] =>
   [...cats].sort((a, b) => {
     if (a.custom !== b.custom) return a.custom ? 1 : -1;
     return a.name.localeCompare(b.name);
   });
 
+type CatchUp = { newExpenses: Expense[]; updatedRules: RecurringExpense[] };
+
 /**
  * Side-effect helper: for each active rule, insert any missed expense rows and
- * advance the rule's lastGenerated cursor. Returns what was created so callers
- * can update store state.
+ * advance the rule's lastGenerated cursor in one transaction, so a crash can't
+ * leave rows inserted with the cursor behind (duplicates on the next run).
+ * Each rule's results go into the caller's `out` only once its transaction
+ * commits, so if a later rule throws, `out` still holds everything that did.
  */
 async function materializeRecurring(
   rules: RecurringExpense[],
-): Promise<{ newExpenses: Expense[]; updatedRules: RecurringExpense[] }> {
-  const newExpenses: Expense[] = [];
-  const updatedRules: RecurringExpense[] = [];
+  out: CatchUp,
+): Promise<void> {
   const now = new Date();
+  const db = await getDatabase();
 
   for (const rule of rules) {
     if (!rule.active) continue;
     const dates = computeOccurrences(rule, now);
     if (dates.length === 0) continue;
 
-    for (const date of dates) {
-      const e = await ExpensesRepo.create({
-        amount: rule.amount,
-        type: rule.type,
-        categoryId: rule.categoryId,
-        merchant: rule.merchant,
-        paymentMethod: rule.paymentMethod,
-        note: rule.note,
-        tags: [],
-        date,
-        time: '00:00',
-        source: 'recurring',
-        status: 'confirmed',
-        recurringId: rule.id,
-      });
-      newExpenses.push(e);
-    }
-
     const last = dates[dates.length - 1];
-    await RecurringRepo.markGenerated(rule.id, last);
-    updatedRules.push({
+    const created: Expense[] = [];
+    await db.withTransactionAsync(async () => {
+      for (const date of dates) {
+        created.push(
+          await ExpensesRepo.create({
+            amount: rule.amount,
+            type: rule.type,
+            categoryId: rule.categoryId,
+            merchant: rule.merchant,
+            paymentMethod: rule.paymentMethod,
+            note: rule.note,
+            tags: [],
+            date,
+            time: '00:00',
+            source: 'recurring',
+            status: 'confirmed',
+            recurringId: rule.id,
+          }),
+        );
+      }
+      await RecurringRepo.markGenerated(rule.id, last);
+    });
+
+    out.newExpenses.push(...created);
+    out.updatedRules.push({
       ...rule,
       lastGenerated: last,
       updatedAt: new Date().toISOString(),
     });
   }
-
-  return { newExpenses, updatedRules };
 }
+
+/**
+ * Applies advanced cursors only, so a field the user changed while a run was
+ * in flight (e.g. toggling the rule off) isn't overwritten by the run's
+ * snapshot.
+ */
+const withCursors = (
+  rules: RecurringExpense[],
+  updated: RecurringExpense[],
+): RecurringExpense[] =>
+  rules.map((r) => {
+    const u = updated.find((x) => x.id === r.id);
+    return u
+      ? { ...r, lastGenerated: u.lastGenerated, updatedAt: u.updatedAt }
+      : r;
+  });
+
+/** Tail of the serialised engine runs; see `runRecurringEngine`. */
+let engineRun: Promise<void> = Promise.resolve();
 
 export const useStore = create<StoreState & StoreActions>((set, get) => ({
   hydrated: false,
@@ -196,21 +238,29 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
         CategoriesRepo.list(),
         ExpensesRepo.list(),
         BudgetsRepo.list(),
-        RecurringRepo.listActive(),
+        // All rules, paused ones too, so the recurring screen can show and
+        // resume them; materializeRecurring skips inactive rules.
+        RecurringRepo.list(),
         SettingsRepo.get(),
       ]);
 
     // Catch up on missed occurrences from active recurring rules before
     // exposing data to the UI. New expense rows get inserted and rule cursors
-    // advanced, then we re-list expenses + active rules to merge results.
-    const { newExpenses, updatedRules } = await materializeRecurring(recurring);
-    const expenses = [...newExpenses, ...initialExpenses].sort((a, b) => {
-      if (a.date !== b.date) return a.date > b.date ? -1 : 1;
-      return a.time > b.time ? -1 : 1;
-    });
-    const mergedRecurring = recurring.map(
-      (r) => updatedRules.find((u) => u.id === r.id) ?? r,
+    // advanced, then we merge the results into what we listed.
+    const caughtUp: CatchUp = { newExpenses: [], updatedRules: [] };
+    try {
+      await materializeRecurring(recurring, caughtUp);
+    } catch (e) {
+      // Deliberately non-fatal: one bad rule must not lock the user out of
+      // all their data. Rules that committed are merged below; the failing
+      // rule's transaction rolled back, so its cursor is unchanged and the
+      // next engine run or launch retries it.
+      console.error('Recurring catch-up failed:', e);
+    }
+    const expenses = [...caughtUp.newExpenses, ...initialExpenses].sort(
+      sortExpenses,
     );
+    const mergedRecurring = withCursors(recurring, caughtUp.updatedRules);
 
     set({
       categories,
@@ -226,25 +276,42 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
     });
   },
 
-  runRecurringEngine: async () => {
-    const rules = get().recurring.filter((r) => r.active);
-    const { newExpenses, updatedRules } = await materializeRecurring(rules);
-    if (newExpenses.length === 0 && updatedRules.length === 0) return;
-    set((s) => {
-      const expenses = [...newExpenses, ...s.expenses].sort((a, b) => {
-        if (a.date !== b.date) return a.date > b.date ? -1 : 1;
-        return a.time > b.time ? -1 : 1;
+  runRecurringEngine: () => {
+    // Runs are chained, so each reads the cursors the previous one set: two
+    // callers (repeated resume toggles, the add sheet) can't compute from the
+    // same stale cursor or open overlapping transactions. A failed run still
+    // rejects for its own caller but doesn't block the next one.
+    // ponytail: serialises engine runs only; a drain/import/category write can
+    // still land inside an engine transaction. Route all writes through one
+    // queue if that ever shows up.
+    engineRun = engineRun
+      .catch(() => {})
+      .then(async () => {
+        const caughtUp: CatchUp = { newExpenses: [], updatedRules: [] };
+        try {
+          await materializeRecurring(
+            get().recurring.filter((r) => r.active),
+            caughtUp,
+          );
+        } finally {
+          // Apply what committed even when a later rule threw; the error
+          // still propagates to the caller.
+          if (caughtUp.updatedRules.length > 0) {
+            set((s) => ({
+              expenses: [...caughtUp.newExpenses, ...s.expenses].sort(
+                sortExpenses,
+              ),
+              recurring: withCursors(s.recurring, caughtUp.updatedRules),
+            }));
+          }
+        }
       });
-      const recurring = s.recurring.map(
-        (r) => updatedRules.find((u) => u.id === r.id) ?? r,
-      );
-      return { expenses, recurring };
-    });
+    return engineRun;
   },
 
   addExpense: async (input) => {
     const expense = await ExpensesRepo.create(input);
-    set((s) => ({ expenses: [expense, ...s.expenses] }));
+    set((s) => ({ expenses: [expense, ...s.expenses].sort(sortExpenses) }));
     return expense;
   },
   updateExpense: async (id, patch) => {
@@ -260,6 +327,17 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
     await ExpensesRepo.delete(id);
     set((s) => ({ expenses: s.expenses.filter((e) => e.id !== id) }));
   },
+  importExpenses: async (rows) => {
+    const { fresh, skipped } = dedupeImport(rows, get().expenses);
+    if (fresh.length === 0) return { added: 0, skipped };
+    const db = await getDatabase();
+    const created: Expense[] = [];
+    await db.withTransactionAsync(async () => {
+      for (const row of fresh) created.push(await ExpensesRepo.create(row));
+    });
+    set((s) => ({ expenses: [...created, ...s.expenses].sort(sortExpenses) }));
+    return { added: created.length, skipped };
+  },
   confirmExpense: async (id, patch) => {
     const merged: Partial<Omit<Expense, 'id' | 'createdAt'>> = {
       ...patch,
@@ -274,11 +352,15 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
     }));
   },
   rejectExpense: async (id) => {
-    await ExpensesRepo.update(id, { status: 'rejected' });
+    // A rejected detection keeps nothing of the message text.
+    const wipe = get().expenses.find((e) => e.id === id)?.source === 'notification';
+    await ExpensesRepo.update(id, wipe ? { status: 'rejected', note: null } : { status: 'rejected' });
     const now = new Date().toISOString();
     set((s) => ({
       expenses: s.expenses.map((e) =>
-        e.id === id ? { ...e, status: 'rejected', updatedAt: now } : e,
+        e.id === id
+          ? { ...e, status: 'rejected', ...(wipe ? { note: null } : {}), updatedAt: now }
+          : e,
       ),
     }));
   },
@@ -300,8 +382,29 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
     }));
   },
   deleteCategory: async (id) => {
+    // The repo refuses this one too; bail before state drifts from the DB.
+    if (id === 'uncategorized') return;
     await CategoriesRepo.delete(id);
-    set((s) => ({ categories: s.categories.filter((c) => c.id !== id) }));
+    // Mirror the repo's transaction: references move to 'uncategorized',
+    // the category's budgets go, and no filter keeps pointing at it.
+    set((s) => ({
+      categories: s.categories.filter((c) => c.id !== id),
+      expenses: s.expenses.map((e) =>
+        e.categoryId === id ? { ...e, categoryId: 'uncategorized' } : e,
+      ),
+      recurring: s.recurring.map((r) =>
+        r.categoryId === id ? { ...r, categoryId: 'uncategorized' } : r,
+      ),
+      budgets: s.budgets.filter((b) => b.categoryId !== id),
+      filters: {
+        ...s.filters,
+        categoryIds: s.filters.categoryIds.filter((c) => c !== id),
+      },
+      ui:
+        s.ui.activeCategoryFilter === id
+          ? { ...s.ui, activeCategoryFilter: null }
+          : s.ui,
+    }));
   },
 
   addBudget: async (input) => {
