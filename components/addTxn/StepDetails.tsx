@@ -1,12 +1,12 @@
-import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
-import { Field } from '@/components/ui/Field';
+import { FieldLabel } from '@/components/ui/FieldLabel';
+import { PIcon } from '@/components/ui/PIcon';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { TextField } from '@/components/ui/TextField';
 import { fmtDate, fmtDay, fmtTime, toISODate } from '@/lib/domain/dates';
@@ -48,6 +48,7 @@ export function StepDetails({
   const [pickerMode, setPickerMode] = useState<'idle' | 'date' | 'time'>('idle');
 
   const currentDateTime = new Date(`${draft.date}T${draft.time}:00`);
+  const dateTimeText = formatDateTime(draft.date, draft.time);
 
   const handleDateTimePress = () => setPickerMode('date');
 
@@ -78,15 +79,29 @@ export function StepDetails({
         onChangeText={(s) => onPatch({ merchant: s || null })}
       />
 
-      <Field
-        icon="calendar"
-        label="Date & time"
-        value={formatDateTime(draft.date, draft.time)}
-        onPress={handleDateTimePress}
-      />
+      {/* Label above the box, like the text fields around it. */}
+      <View style={styles.fieldGroup}>
+        <FieldLabel importantForAccessibility="no">Date & time</FieldLabel>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Date & time: ${dateTimeText}`}
+          onPress={handleDateTimePress}
+          style={({ pressed }) => [styles.box, pressed && styles.pressed]}
+        >
+          <PIcon
+            name="calendar"
+            size={18}
+            color={palette.inkMuted}
+            strokeWidth={2}
+          />
+          <Text style={styles.boxText} numberOfLines={1}>
+            {dateTimeText}
+          </Text>
+        </Pressable>
+      </View>
 
       <View style={styles.fieldGroup}>
-        <Text style={styles.label}>PAYMENT METHOD</Text>
+        <FieldLabel>Payment method</FieldLabel>
         <SegmentedControl
           options={[
             { value: 'cash', label: 'Cash' },
@@ -99,20 +114,17 @@ export function StepDetails({
         />
       </View>
 
-      <View style={styles.fieldGroup}>
-        <Text style={styles.label}>TAGS (comma-separated)</Text>
-        <BottomSheetTextInput
-          accessibilityLabel="Tags"
-          placeholder="lunch, work, recurring"
-          placeholderTextColor={palette.inkSoft}
-          value={tagInput}
-          onChangeText={(s) => {
-            setTagInput(s);
-            onPatch({ tags: parseTags(s) });
-          }}
-          style={styles.input}
-        />
-      </View>
+      {/* Raw text stays as typed; the parsed tags reach the draft on every
+          change, so Save never misses the last edit. */}
+      <TextField
+        label="Tags, separated by commas"
+        placeholder="lunch, work, recurring"
+        value={tagInput}
+        onChangeText={(s) => {
+          setTagInput(s);
+          onPatch({ tags: parseTags(s) });
+        }}
+      />
 
       <TextField
         label="Note"
@@ -160,20 +172,24 @@ function makeStyles(palette: Palette) {
     fieldGroup: {
       gap: 6,
     },
-    label: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 11,
-      letterSpacing: 0.5,
-      color: palette.inkMuted,
-      paddingHorizontal: 4,
-    },
-    input: {
+    // TextField's input box, as a button.
+    box: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      minHeight: 48,
       backgroundColor: palette.surfaceAlt,
       borderWidth: 1,
       borderColor: palette.border,
       borderRadius: 12,
       paddingHorizontal: 14,
       paddingVertical: 12,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+    boxText: {
+      flex: 1,
       fontFamily: 'Inter_500Medium',
       fontSize: 14,
       color: palette.ink,

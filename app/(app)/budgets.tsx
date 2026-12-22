@@ -60,7 +60,7 @@ export default function BudgetsScreen() {
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
             <View style={styles.rowMain}>
-              <Text style={styles.label}>Monthly cap</Text>
+              <Text style={styles.label}>Monthly budget</Text>
               <Text style={styles.amount}>
                 {overall ? formatINR(overall.amount) : 'Tap to set'}
               </Text>
@@ -152,7 +152,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <View style={{ gap: THEME.space.md }}>
+    <View style={{ gap: THEME.space.sm }}>
       <SectionTitle>{title}</SectionTitle>
       <Card padding={4} radius={THEME.radius.lg} elevation="sm">
         <View>{children}</View>

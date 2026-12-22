@@ -23,6 +23,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
+import { FieldLabel } from '@/components/ui/FieldLabel';
 import { IconCircle } from '@/components/ui/IconCircle';
 import { type PIconName } from '@/components/ui/PIcon';
 import { SHEET_MAX_HEIGHT_RATIO, SheetHeader } from '@/components/ui/SheetHeader';
@@ -176,7 +177,7 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef, AddCategorySheet
             </View>
 
             <View style={styles.section}>
-              <Text style={styles.label}>ICON</Text>
+              <FieldLabel>Icon</FieldLabel>
               <View style={styles.iconGrid}>
                 {ICON_OPTIONS.map((n) => (
                   <Pressable
@@ -200,7 +201,7 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef, AddCategorySheet
             </View>
 
             <View style={styles.section}>
-              <Text style={styles.label}>COLOR</Text>
+              <FieldLabel>Color</FieldLabel>
               <View style={styles.colorGrid}>
                 {CATEGORY_COLORS.map((c, i) => (
                   <Pressable
@@ -209,7 +210,9 @@ export const AddCategorySheet = forwardRef<AddCategorySheetRef, AddCategorySheet
                     accessibilityState={{ selected: c === color }}
                     accessibilityLabel={COLOR_NAMES[c] ?? `Colour ${i + 1}`}
                     onPress={() => setColor(c)}
-                    hitSlop={6}
+                    // 32 + 8 + 8 = 48dp; the grid gap of 16 keeps
+                    // neighbouring targets from overlapping.
+                    hitSlop={8}
                     style={[
                       styles.colorSwatch,
                       {
@@ -265,13 +268,6 @@ function makeStyles(palette: Palette, bottomInset: number) {
     section: {
       gap: 8,
     },
-    label: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 11,
-      letterSpacing: 0.5,
-      color: palette.inkMuted,
-      paddingHorizontal: 4,
-    },
     error: {
       fontFamily: 'Inter_500Medium',
       fontSize: 12,
@@ -295,7 +291,7 @@ function makeStyles(palette: Palette, bottomInset: number) {
     colorGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 12,
+      gap: 16,
     },
     colorSwatch: {
       width: 32,

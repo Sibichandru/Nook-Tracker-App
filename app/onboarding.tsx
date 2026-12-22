@@ -109,12 +109,12 @@ export default function OnboardingScreen() {
         />
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel="Privacy Policy"
+          accessibilityLabel="Privacy policy"
           hitSlop={12}
           style={styles.policyTarget}
           onPress={() => Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
         >
-          <Text style={styles.policyLink}>Privacy Policy</Text>
+          <Text style={styles.policyLink}>Privacy policy</Text>
         </Pressable>
       </View>
     </SafeAreaView>

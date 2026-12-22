@@ -5,6 +5,7 @@ import {
   AddCategorySheet,
   type AddCategorySheetRef,
 } from '@/components/settings/AddCategorySheet';
+import { Button } from '@/components/ui/Button';
 import { IconCircle } from '@/components/ui/IconCircle';
 import {
   categoryColor,
@@ -28,6 +29,12 @@ export function StepCategory({
   const { palette } = useTheme();
   const styles = makeStyles(palette);
   const categories = useStore((s) => s.categories);
+  // 'uncategorized' is the fallback for captured items and deleted categories,
+  // not a choice: shown only while it is the current one, so a captured item
+  // can be seen as uncategorized and moved off it.
+  const choices = categories.filter(
+    (c) => c.id !== 'uncategorized' || c.id === categoryId,
+  );
 
   const newSheetRef = useRef<AddCategorySheetRef>(null);
   // Category ids when "New category" was tapped; null when idle.
@@ -64,7 +71,7 @@ export function StepCategory({
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <View style={styles.grid}>
-        {categories.map((c) => {
+        {choices.map((c) => {
           const selected = c.id === categoryId;
           return (
             <Pressable
@@ -108,17 +115,13 @@ export function StepCategory({
         })}
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Add a new category"
+      <Button
+        label="New category"
+        icon="plus"
+        variant="secondary"
         onPress={handleNewCategory}
-        style={({ pressed }) => [
-          styles.newButton,
-          pressed && styles.newButtonPressed,
-        ]}
-      >
-        <Text style={styles.newButtonText}>+ New category</Text>
-      </Pressable>
+        fullWidth
+      />
 
       <AddCategorySheet
         ref={newSheetRef}
@@ -159,26 +162,6 @@ function makeStyles(palette: Palette) {
       fontSize: 11,
       color: palette.ink,
       textAlign: 'center',
-    },
-    newButton: {
-      minHeight: 48,
-      justifyContent: 'center',
-      paddingVertical: 12,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: palette.borderStrong,
-      alignItems: 'center',
-      backgroundColor: 'transparent',
-      marginTop: 6,
-    },
-    newButtonPressed: {
-      opacity: 0.7,
-    },
-    newButtonText: {
-      fontFamily: 'Inter_500Medium',
-      fontSize: 13,
-      color: palette.inkMuted,
     },
     error: {
       fontFamily: 'Inter_500Medium',

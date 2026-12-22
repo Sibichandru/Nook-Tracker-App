@@ -52,7 +52,7 @@ export default function RecurringScreen() {
   const handleDelete = (id: string, label: string) => {
     Alert.alert(
       `Delete "${label}"?`,
-      'Already generated expenses will remain.',
+      'Transactions it already added are not affected.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -66,7 +66,7 @@ export default function RecurringScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScreenHeader title="Recurring" />
+      <ScreenHeader title="Recurring expenses" />
 
       <ScrollView
         style={styles.scroll}
@@ -115,7 +115,7 @@ export default function RecurringScreen() {
                   <Toggle
                     value={r.active}
                     onChange={(v) => void handleToggleActive(r, v)}
-                    accessibilityLabel={`${r.active ? 'Disable' : 'Enable'} ${r.merchant}`}
+                    accessibilityLabel={r.merchant}
                   />
                 </View>
                 <View style={styles.rowFooter}>
@@ -132,7 +132,8 @@ export default function RecurringScreen() {
         )}
 
         <Button
-          label="+ Add recurring expense"
+          label="Add recurring expense"
+          icon="plus"
           variant="secondary"
           onPress={() => sheetRef.current?.open()}
           fullWidth

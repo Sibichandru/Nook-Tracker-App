@@ -61,8 +61,8 @@ export default function LoginScreen() {
 
         <Text style={styles.supporting}>
           Signing in is optional. Tuckaway uses your Google name, email and
-          profile photo to identify your account. Your expenses stay on this
-          phone either way.
+          profile photo to identify your account. Your transactions stay on
+          this phone either way.
         </Text>
 
         <View style={styles.spacer} />
@@ -92,7 +92,7 @@ export default function LoginScreen() {
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Continue without signing in"
+          accessibilityLabel="Not now, continue without signing in"
           hitSlop={12}
           onPress={handleSkip}
           style={({ pressed }) => [
@@ -105,11 +105,11 @@ export default function LoginScreen() {
 
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel="Privacy Policy"
+          accessibilityLabel="Privacy policy"
           hitSlop={12}
           onPress={() => Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
         >
-          <Text style={[styles.footer, styles.footerLink]}>Privacy Policy</Text>
+          <Text style={[styles.footer, styles.footerLink]}>Privacy policy</Text>
         </Pressable>
       </View>
     </SafeAreaView>

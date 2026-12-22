@@ -78,7 +78,8 @@ export function CategoryManager() {
         </View>
       ))}
       <Button
-        label="+ Add category"
+        label="Add category"
+        icon="plus"
         variant="secondary"
         onPress={() => sheetRef.current?.open()}
         fullWidth

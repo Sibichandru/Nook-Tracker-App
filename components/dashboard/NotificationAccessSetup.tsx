@@ -143,14 +143,12 @@ export function NotificationAccessSetup() {
         </View>
         <View style={styles.headerText}>
           <Text style={styles.title}>
-            {granted
-              ? 'Finish setup so capture keeps working'
-              : 'Auto-capture from notifications'}
+            {granted ? 'Finish setting up Capture' : 'Set up Capture'}
           </Text>
           <Text style={styles.subtitle}>
             {granted
               ? 'Notification access is on, but this phone can still stop Tuckaway from listening in the background. These two steps prevent that.'
-              : 'Grant access so Tuckaway can log expenses from your bank and UPI notifications.'}
+              : 'Grant access so Tuckaway can find payments in your bank and UPI notifications and hold them for you to review.'}
           </Text>
         </View>
         <Pressable
@@ -185,7 +183,7 @@ export function NotificationAccessSetup() {
             accent={accent}
             title="Turn on Notification Access"
             body="Find Tuckaway in the list and flip the toggle on. Confirm “Allow” when prompted."
-            ctaLabel="Open Notification Access"
+            ctaLabel="Open notification access"
             onPress={openPermissionSettings}
           />
         ) : null}
@@ -207,7 +205,7 @@ export function NotificationAccessSetup() {
             accent={accent}
             title="Enable Autostart"
             body="Turn Autostart on for Tuckaway, then lock Tuckaway in the Recents screen (swipe up, long-press Tuckaway, tap the padlock). Without this the listener never starts."
-            ctaLabel="Open Autostart settings"
+            ctaLabel="Open autostart settings"
             onPress={openAutostartSettings}
           />
         ) : null}

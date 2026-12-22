@@ -33,6 +33,15 @@ const isoDaysAgo = (n: number): string => {
 };
 const isoToday = (): string => toISODate(new Date());
 
+// Spoken with the totals and the chart: RangePicker shows only "7d", "30d"…
+const RANGE_NAMES: Record<RangeKey, string> = {
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
+  '3m': 'Last 3 months',
+  '6m': 'Last 6 months',
+  '12m': 'Last 12 months',
+};
+
 export default function ReportsScreen() {
   const { palette } = useTheme();
   const styles = makeStyles(palette);
@@ -81,6 +90,8 @@ export default function ReportsScreen() {
     () => monthlyTotalsAsDaily(confirmedExpenses, 6),
     [confirmedExpenses],
   );
+  const sixMonthTotal = monthlyData.reduce((sum, d) => sum + d.amount, 0);
+  const rangeName = RANGE_NAMES[range];
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -93,7 +104,11 @@ export default function ReportsScreen() {
         <RangePicker value={range} onChange={setRange} />
 
         <Card padding={20} radius={THEME.radius.lg} elevation="sm">
-          <View style={styles.summaryRow}>
+          <View
+            style={styles.summaryRow}
+            accessible
+            accessibilityLabel={`${rangeName}: ${formatINR(total)} spent, ${formatINR(Math.round(avgPerDay))} per day on average.`}
+          >
             <View style={styles.summaryItem}>
               <Text style={styles.summaryLabel}>Total</Text>
               <Text style={styles.summaryAmount}>{formatINR(total)}</Text>
@@ -111,9 +126,14 @@ export default function ReportsScreen() {
         <Section title="By category">
           <Card padding={16} radius={THEME.radius.lg} elevation="sm">
             {buckets.length > 0 ? (
-              <DonutChart buckets={buckets.slice(0, 6)} total={total} />
+              <View
+                accessible
+                accessibilityLabel={`Spending by category, ${rangeName.toLowerCase()}: ${formatINR(total)} in total, most on ${buckets[0].name}.`}
+              >
+                <DonutChart buckets={buckets.slice(0, 6)} total={total} />
+              </View>
             ) : (
-              <EmptyState icon="trend" title="No expenses in this range yet" />
+              <EmptyState icon="trend" title="No spending in this range yet" />
             )}
           </Card>
         </Section>
@@ -159,7 +179,12 @@ export default function ReportsScreen() {
 
         <Section title="Last 6 months">
           <Card padding={16} radius={THEME.radius.lg} elevation="sm">
-            <LineChart data={monthlyData} height={120} />
+            <View
+              accessible
+              accessibilityLabel={`Monthly spending for the last 6 months, ${formatINR(sixMonthTotal)} in total.`}
+            >
+              <LineChart data={monthlyData} height={120} />
+            </View>
           </Card>
         </Section>
       </ScrollView>

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, type TextInput, View } from 'react-native';
 
 import { Chip } from '@/components/ui/Chip';
+import { FieldLabel } from '@/components/ui/FieldLabel';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { formatINR, sanitizeAmountText } from '@/lib/domain/currency';
 import { type Palette, useTheme } from '@/lib/theme';
@@ -61,7 +62,7 @@ export function StepAmount({
       </View>
 
       <Pressable onPress={focusInput} style={styles.amountDisplay}>
-        <Text style={styles.amountLabel}>AMOUNT</Text>
+        <FieldLabel>Amount</FieldLabel>
         <View style={styles.amountRow}>
           <Text
             style={[styles.amountText, { color: amountColor }]}
@@ -123,12 +124,6 @@ function makeStyles(palette: Palette) {
     amountDisplay: {
       alignItems: 'center',
       gap: 6,
-    },
-    amountLabel: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 11,
-      letterSpacing: 0.6,
-      color: palette.inkMuted,
     },
     amountRow: {
       flexDirection: 'row',

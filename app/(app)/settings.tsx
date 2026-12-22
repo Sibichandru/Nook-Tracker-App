@@ -29,6 +29,7 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Toggle } from '@/components/ui/Toggle';
+import { THEME } from '@/constants/theme';
 import { authErrorMessage, deleteAccount, signOutAll } from '@/lib/auth';
 import { useAuth } from '@/lib/auth-context';
 import { exportAndShareExpenses } from '@/lib/export';
@@ -144,7 +145,7 @@ export default function SettingsScreen() {
     } catch {
       Alert.alert(
         'Import failed',
-        'Some transactions may not have been added. Please try again.',
+        'Nothing was imported. Please try again.',
       );
     }
   };
@@ -166,7 +167,7 @@ export default function SettingsScreen() {
   };
 
   const handleSignOut = () => {
-    Alert.alert('Sign out?', 'Your expenses stay on this phone. You can sign back in any time.', [
+    Alert.alert('Sign out?', 'Your transactions stay on this phone. You can sign back in any time.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign out',
@@ -175,7 +176,7 @@ export default function SettingsScreen() {
           try {
             await signOutAll();
           } catch (e) {
-            Alert.alert("Couldn't sign out", authErrorMessage(e));
+            Alert.alert('Could not sign out', authErrorMessage(e));
           }
         },
       },
@@ -185,7 +186,7 @@ export default function SettingsScreen() {
   const handleDeleteAccount = () => {
     Alert.alert(
       'Delete your account?',
-      'This permanently deletes your Tuckaway account: the name, email, profile photo and ID held for sign-in. Expenses and settings on this phone are not deleted. You may be asked to sign in again to confirm.',
+      'This permanently deletes your Tuckaway account: the name, email, profile photo and ID held for sign-in. Transactions and settings on this phone are not deleted. You may be asked to sign in again to confirm.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -197,11 +198,11 @@ export default function SettingsScreen() {
                 if ((await deleteAccount()) === 'deleted') {
                   Alert.alert(
                     'Account deleted',
-                    'Your account has been deleted. Expenses on this phone were not removed.',
+                    'Your account has been deleted. Transactions on this phone were not removed.',
                   );
                 }
               } catch (e) {
-                Alert.alert("Couldn't delete account", authErrorMessage(e));
+                Alert.alert('Could not delete account', authErrorMessage(e));
               }
             }),
         },
@@ -209,14 +210,17 @@ export default function SettingsScreen() {
     );
   };
 
+  // ponytail: no alert here. ThemeProvider applies the change and saves its own
+  // copy, the only one it reads; this settings row is a write-only mirror, so
+  // a failed write changes nothing the user sees.
   const handleSetScheme = (s: Scheme) => {
     setScheme(s);
-    saveSettings({ themeScheme: s });
+    updateSettings({ themeScheme: s }).catch(() => {});
   };
 
   const handleSetAccent = (a: AccentKey) => {
     setAccent(a);
-    saveSettings({ accent: a });
+    updateSettings({ accent: a }).catch(() => {});
   };
 
   const handleSetDensity = (d: Density) => {
@@ -319,18 +323,18 @@ export default function SettingsScreen() {
         {FLAGS.enableSignIn ? (
           <>
           {user ? (
-            <Card padding={16} radius={16} elevation="sm">
+            <Card padding={16} radius={THEME.radius.lg} elevation="sm">
               <Text style={styles.profileName}>
                 {user.displayName ?? 'Signed in'}
               </Text>
               <Text style={styles.profileEmail}>{user.email ?? ''}</Text>
             </Card>
           ) : (
-            <Card padding={16} radius={16} elevation="sm">
+            <Card padding={16} radius={THEME.radius.lg} elevation="sm">
               <Text style={styles.profileName}>Not signed in</Text>
               <Text style={styles.profileEmail}>
-                Signing in is optional. Your expenses stay on this phone either
-                way.
+                Signing in is optional. Your transactions stay on this phone
+                either way.
               </Text>
               <View style={styles.signInWrap}>
                 <Button
@@ -385,7 +389,7 @@ export default function SettingsScreen() {
             <Toggle
               value={settings.notificationCaptureEnabled}
               onChange={handleToggleNotificationCapture}
-              accessibilityLabel="Capture expenses from notifications"
+              accessibilityLabel="Capture from notifications"
             />
           </View>
           {settings.notificationCaptureEnabled ? (
@@ -400,7 +404,7 @@ export default function SettingsScreen() {
               <Toggle
                 value={settings.smsCaptureEnabled}
                 onChange={handleToggleSmsCapture}
-                accessibilityLabel="Capture expenses from SMS"
+                accessibilityLabel="Capture from SMS"
               />
             </View>
           ) : null}
@@ -430,15 +434,15 @@ export default function SettingsScreen() {
             <View style={styles.toggleLabelWrap}>
               <Text style={styles.toggleLabel}>Remind me to review</Text>
               <Text style={styles.toggleHint}>
-                If captured expenses are left unreviewed, Tuckaway nudges you once,
-                about {REMINDER_DELAY_HOURS} hours after you close the app.
+                If captured transactions are waiting for review, Tuckaway nudges
+                you once, about {REMINDER_DELAY_HOURS} hours after you close the app.
                 Never while you&rsquo;re using it.
               </Text>
             </View>
             <Toggle
               value={settings.pendingReminderEnabled}
               onChange={handleTogglePendingReminder}
-              accessibilityLabel="Remind me to review pending expenses"
+              accessibilityLabel="Remind me to review"
             />
           </View>
         </Section>
@@ -451,7 +455,7 @@ export default function SettingsScreen() {
           <Section title="Data">
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Export expenses to CSV"
+              accessibilityLabel="Export to CSV"
               onPress={handleExport}
               style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
             >
@@ -466,7 +470,7 @@ export default function SettingsScreen() {
             {FLAGS.enableImport ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Import expenses from CSV"
+                accessibilityLabel="Import from CSV"
                 accessibilityState={{ busy: importing }}
                 disabled={importing}
                 onPress={handleImport}
@@ -681,11 +685,13 @@ export default function SettingsScreen() {
   );
 }
 
+// Same rhythm as Budgets, Reports and Recurring: title → card THEME.space.sm,
+// section → section THEME.space.lg, cards THEME.radius.lg.
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: THEME.space.sm }}>
       <SectionTitle>{title}</SectionTitle>
-      <Card padding={14} radius={14} elevation="sm">
+      <Card padding={14} radius={THEME.radius.lg} elevation="sm">
         <View style={{ gap: 16 }}>{children}</View>
       </Card>
     </View>
@@ -730,8 +736,8 @@ function makeStyles(palette: Palette) {
       flex: 1,
     },
     scrollContent: {
-      padding: 16,
-      gap: 18,
+      padding: THEME.space.lg,
+      gap: THEME.space.lg,
       paddingBottom: 60,
     },
     profileName: {

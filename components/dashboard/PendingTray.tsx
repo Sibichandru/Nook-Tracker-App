@@ -80,7 +80,7 @@ export function PendingTray({ pending, onReview }: PendingTrayProps) {
     <Card style={styles.card} padding={0} radius={16} elevation="sm">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} pending detections`}
+        accessibilityLabel={`To review, ${pending.length === 1 ? '1 transaction' : `${pending.length} transactions`}`}
         accessibilityState={{ expanded: !collapsed }}
         onPress={toggle}
         style={({ pressed }) => [styles.header, pressed && styles.headerPressed]}

@@ -170,7 +170,7 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
         >
           <View style={styles.heading}>
             <SheetHeader
-              title={target.type === 'overall' ? 'Monthly budget' : 'Budget'}
+              title="Monthly budget"
             />
             {categoryName ? (
               <Text style={styles.categoryName}>{categoryName}</Text>

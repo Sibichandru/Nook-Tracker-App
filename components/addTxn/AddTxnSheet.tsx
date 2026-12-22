@@ -242,6 +242,12 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
       [windowHeight],
     );
 
+    // A captured item can't be confirmed while it is still uncategorized.
+    const confirmBlocked =
+      state.step === 2 &&
+      state.mode === 'review' &&
+      state.draft.categoryId === 'uncategorized';
+
     return (
       <BottomSheetModal
         ref={sheetRef}
@@ -327,16 +333,15 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
           </View>
 
           <View style={styles.footer}>
+            {confirmBlocked ? (
+              <Text style={styles.hint}>Choose a category to confirm</Text>
+            ) : null}
             <Button
               label={primaryLabel(state.mode, state.step)}
               variant="primary"
               icon={state.step < 2 ? 'chevron' : 'check'}
               onPress={handlePrimary}
-              disabled={
-                state.step === 2 &&
-                state.mode === 'review' &&
-                state.draft.categoryId === 'uncategorized'
-              }
+              disabled={confirmBlocked}
               loading={busy}
               fullWidth
             />
@@ -375,6 +380,14 @@ function makeStyles(palette: Palette, bottomInset: number) {
     },
     footer: {
       paddingTop: 4,
+      gap: 8,
+    },
+    // Same as the recurring sheet's disabled-save hint.
+    hint: {
+      fontFamily: THEME.font.body,
+      fontSize: THEME.fontSize.sm,
+      color: palette.inkMuted,
+      textAlign: 'center',
     },
   });
 }

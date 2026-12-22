@@ -28,19 +28,24 @@ export function ChartDropdown({ value, onChange }: ChartDropdownProps) {
 
   return (
     <View style={styles.wrap}>
+      {/* The Pressable is the 48dp touch area; the pill stays small and at the
+          top, where HeroCard's header (alignItems flex-start) put it before. */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Chart type: ${currentLabel}. Tap to change.`}
+        accessibilityState={{ expanded: open }}
         onPress={() => setOpen((o) => !o)}
-        style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.target, pressed && styles.pressed]}
       >
-        <Text style={styles.triggerText}>{currentLabel}</Text>
-        <PIcon
-          name="chevdown"
-          size={14}
-          color={palette.inkMuted}
-          strokeWidth={2}
-        />
+        <View style={styles.trigger}>
+          <Text style={styles.triggerText}>{currentLabel}</Text>
+          <PIcon
+            name="chevdown"
+            size={14}
+            color={palette.inkMuted}
+            strokeWidth={2}
+          />
+        </View>
       </Pressable>
       {open ? (
         <View style={styles.menu}>
@@ -82,6 +87,9 @@ function makeStyles(palette: Palette) {
     wrap: {
       position: 'relative',
     },
+    target: {
+      minHeight: 48,
+    },
     trigger: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -105,7 +113,8 @@ function makeStyles(palette: Palette) {
       position: 'absolute',
       top: '100%',
       right: 0,
-      marginTop: 6,
+      // Back up from the 48dp target's bottom to just under the ~30dp pill.
+      marginTop: -12,
       minWidth: 150,
       backgroundColor: palette.surface,
       borderRadius: 10,
@@ -120,6 +129,8 @@ function makeStyles(palette: Palette) {
       zIndex: 20,
     },
     option: {
+      minHeight: 48,
+      justifyContent: 'center',
       paddingHorizontal: 10,
       paddingVertical: 8,
       borderRadius: 6,

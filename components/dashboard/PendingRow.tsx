@@ -50,6 +50,7 @@ export function PendingRow({
   const amountColor = isIncome ? palette.positive : palette.ink;
   const sign = isIncome ? '+' : '';
   const time = rowTime(expense);
+  const categoryName = category?.name ?? 'Uncategorized';
 
   const handleConfirm = async () => {
     if (busy) return;
@@ -62,7 +63,7 @@ export function PendingRow({
       () => {},
     );
     await confirmExpense(expense.id)
-      .catch(() => showFailure("Couldn't confirm this. Try again."))
+      .catch(() => showFailure('Could not confirm'))
       .finally(() => setBusy(null));
   };
 
@@ -70,7 +71,7 @@ export function PendingRow({
     setBusy('reject');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     await rejectExpense(expense.id)
-      .catch(() => showFailure("Couldn't remove this. Try again."))
+      .catch(() => showFailure('Could not remove'))
       .finally(() => {
         setBusy(null);
         removing.current = false;
@@ -105,7 +106,7 @@ export function PendingRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Review ${formatINR(expense.amount)}${expense.merchant ? ` from ${expense.merchant}` : ''}`}
+      accessibilityLabel={`Review ${isIncome ? 'income ' : ''}${formatINR(expense.amount)}${expense.merchant ? ` from ${expense.merchant}` : ''}, ${categoryName}`}
       onPress={() => onReview(expense)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
@@ -116,7 +117,7 @@ export function PendingRow({
         </Text>
         <View style={styles.meta}>
           <Text style={[styles.metaText, styles.shrink]} numberOfLines={1}>
-            {isUncategorized ? 'Tap to categorize' : (category?.name ?? 'Other')}
+            {isUncategorized ? 'Tap to categorize' : categoryName}
           </Text>
           {time ? (
             <>
@@ -182,8 +183,9 @@ export function PendingRow({
   );
 }
 
-function showFailure(message: string) {
-  Alert.alert('Something went wrong', message);
+// Same pattern as the app's other failure alerts.
+function showFailure(title: string) {
+  Alert.alert(title, 'Please try again.');
 }
 
 function makeStyles(palette: Palette, isLast: boolean) {

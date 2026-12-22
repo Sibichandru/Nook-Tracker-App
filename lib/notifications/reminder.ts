@@ -35,7 +35,7 @@ const ANDROID_CHANNEL_ID = 'pending-review';
 export async function ensureReminderChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
-    name: 'Pending review',
+    name: 'Transactions to review',
     importance: Notifications.AndroidImportance.DEFAULT,
     sound: null,
     vibrationPattern: [0, 200],
@@ -65,8 +65,8 @@ export async function hasReminderPermission(): Promise<boolean> {
 
 function reminderBody(count: number): string {
   return count === 1
-    ? '1 captured expense is waiting for you to confirm or reject it.'
-    : `${count} captured expenses are waiting for you to confirm or reject them.`;
+    ? 'You have 1 captured transaction to review.'
+    : `You have ${count} captured transactions to review.`;
 }
 
 /** Removes any scheduled reminder. Safe to call when none exists. */
@@ -101,7 +101,7 @@ export async function schedulePendingReminder(
     await Notifications.scheduleNotificationAsync({
       identifier: REMINDER_IDENTIFIER,
       content: {
-        title: 'Expenses waiting for review',
+        title: 'Transactions to review',
         body: reminderBody(pendingCount),
         // Routed by app/_layout.tsx's response listener.
         data: { route: '/dashboard' },

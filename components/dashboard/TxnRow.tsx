@@ -57,6 +57,8 @@ export function TxnRow({
   const amountColor = isIncome ? palette.positive : palette.ink;
   const sign = isIncome ? '+' : '';
   const time = rowTime(expense);
+  // One name for a missing category, shown and spoken.
+  const categoryName = category?.name ?? 'Uncategorized';
 
   const renderRightActions = (
     progress: SharedValue<number>,
@@ -76,7 +78,7 @@ export function TxnRow({
   const row = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${category?.name ?? 'Uncategorized'}, ${formatINR(expense.amount)}, ${expense.merchant ?? ''}`}
+      accessibilityLabel={`${expense.merchant ? `${expense.merchant}, ` : ''}${categoryName}, ${isIncome ? 'income ' : ''}${formatINR(expense.amount)}${time ? `, ${time}` : ''}`}
       onPress={() => onPress?.(expense)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
@@ -87,11 +89,11 @@ export function TxnRow({
       />
       <View style={styles.middle}>
         <Text style={styles.merchant} numberOfLines={1} ellipsizeMode="tail">
-          {expense.merchant ?? category?.name ?? 'Expense'}
+          {expense.merchant ?? categoryName}
         </Text>
         <View style={styles.meta}>
           <Text style={[styles.metaText, styles.shrink]} numberOfLines={1}>
-            {category?.name ?? 'Other'}
+            {categoryName}
           </Text>
           <Text style={styles.metaDot}>·</Text>
           <PIcon
