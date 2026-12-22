@@ -90,7 +90,11 @@ type StoreActions = {
     id: string,
     patch?: Partial<Omit<Expense, 'id' | 'createdAt'>>,
   ) => Promise<void>;
-  /** Soft-delete a pending detection; recoverable via the search screen. */
+  /**
+   * Soft-delete a pending detection. The row stays (search shows confirmed
+   * rows only, so it is out of sight) so the drain's dedupe skips the same
+   * notification next time.
+   */
   rejectExpense: (id: string) => Promise<void>;
 
   addCategory: (

@@ -56,6 +56,18 @@ check('fmtDay Today / Yesterday', () => {
   assert.equal(fmtDay('2026-12-17', ref), 'Yesterday');
 });
 
+// The day header passes the store's `ui.today` as the reference; when that
+// moves on at midnight, the same row's label must move with it.
+check('fmtDay follows the reference day across midnight and a year end', () => {
+  const nextDay = parseISODate('2026-12-19');
+  assert.equal(fmtDay('2026-12-19', nextDay), 'Today');
+  assert.equal(fmtDay('2026-12-18', nextDay), 'Yesterday');
+  assert.equal(fmtDay('2026-12-17', nextDay), 'Thu, 17 Dec');
+  const newYear = parseISODate('2027-01-01');
+  assert.equal(fmtDay('2027-01-01', newYear), 'Today');
+  assert.equal(fmtDay('2026-12-31', newYear), 'Yesterday');
+});
+
 check('dailyTotals keys are local days', () => {
   const out = dailyTotals([], 3, new Date(2026, 11, 18, 2, 0));
   assert.deepEqual(out.map((d) => d.date), ['2026-12-16', '2026-12-17', '2026-12-18']);
@@ -185,6 +197,31 @@ check('flattenByDay: input already newest-first keeps its order', () => {
   ];
   const ids = flattenByDay(rows).flatMap((i) => (i.kind === 'txn' ? [i.key] : []));
   assert.deepEqual(ids, ['c', 'b', 'a']);
+});
+
+// Same-minute rows (a capture batch, recurring "00:00" rows) keep the order
+// they came in, as the store merged them. Over 64 rows exercises the merge
+// path of the engine's sort, not only its insertion sort.
+check('flattenByDay: rows with the same date and time keep their input order', () => {
+  const ids = (list: Expense[]) =>
+    flattenByDay(list).flatMap((i) => (i.kind === 'txn' ? [i.key] : []));
+  const rows = [
+    txn('p', '2026-12-18', '09:00'),
+    txn('q', '2026-12-18', '09:00'),
+    txn('r', '2026-12-17', '10:00'),
+    txn('s', '2026-12-18', '09:00'),
+    txn('t', '2026-12-18', '12:00'),
+  ];
+  assert.deepEqual(ids(rows), ['t', 'p', 'q', 's', 'r']);
+  assert.deepEqual(ids([...rows].reverse()), ['t', 's', 'q', 'p', 'r']);
+  const many = Array.from({ length: 90 }, (_, i) =>
+    txn(`m${i}`, '2026-12-18', i % 3 === 0 ? '00:00' : '08:15'),
+  );
+  const keys = many.map((r) => r.id);
+  assert.deepEqual(ids(many), [
+    ...keys.filter((_, i) => i % 3 !== 0),
+    ...keys.filter((_, i) => i % 3 === 0),
+  ]);
 });
 
 check('flattenByDay: day total counts expenses, not income', () => {

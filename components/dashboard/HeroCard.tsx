@@ -10,7 +10,7 @@ import {
   topCategoryBuckets,
 } from '@/lib/domain/charts';
 import { formatINR } from '@/lib/domain/currency';
-import { parseISODate } from '@/lib/domain/dates';
+import { parseISODate, toISODate } from '@/lib/domain/dates';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Category, ChartKind, Expense, Period } from '@/lib/types';
@@ -152,7 +152,8 @@ function renderChart(
       const data = dailyTotals(allExpenses, 24, ref);
       const sum = data.reduce((a, d) => a + d.amount, 0);
       return {
-        node: <BarChart data={data} />,
+        // ref is the store's `ui.today`, so the highlight moves with the day.
+        node: <BarChart data={data} today={toISODate(ref)} />,
         caption: 'Last 24 days, all spending',
         summary: `Daily spending for the last 24 days, ${formatINR(sum)} in total.`,
       };

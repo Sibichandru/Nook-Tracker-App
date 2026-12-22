@@ -136,12 +136,20 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
         lastGenerated: null,
         active: true,
       });
-      // Materialize the first occurrence immediately
-      await runRecurringEngine();
+      // Saved: close now. A failure below must not offer "Try again" with the
+      // form still filled, which would save the rule a second time.
       Haptics.notificationAsync(
         Haptics.NotificationFeedbackType.Success,
       ).catch(() => {});
       sheetRef.current?.dismiss();
+      // Materialize the first occurrence now. If this fails the rule is still
+      // saved, and the engine runs again on the next foreground.
+      runRecurringEngine().catch((e: unknown) => {
+        console.error(
+          'Recurring run failed:',
+          e instanceof Error ? e.name : typeof e,
+        );
+      });
     };
 
     const renderBackdrop = useCallback(

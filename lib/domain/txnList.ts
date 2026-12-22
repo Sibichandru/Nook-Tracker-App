@@ -6,6 +6,7 @@
 import type { Expense, Filters, Period } from '@/lib/types';
 
 import { groupByDate } from './dates.ts';
+import { sortExpenses } from './expenseOrder.ts';
 import { hasSheetFilters } from './filters.ts';
 
 export type DayHeaderItem = {
@@ -30,10 +31,7 @@ export type TxnItem = {
  */
 export function flattenByDay(expenses: Expense[]): (DayHeaderItem | TxnItem)[] {
   // Some store paths don't keep the array sorted, so sort here.
-  const sorted = [...expenses].sort((a, b) => {
-    if (a.date !== b.date) return a.date > b.date ? -1 : 1;
-    return a.time > b.time ? -1 : 1;
-  });
+  const sorted = [...expenses].sort(sortExpenses);
   const items: (DayHeaderItem | TxnItem)[] = [];
   for (const [date, rows] of groupByDate(sorted)) {
     const dailyTotal = rows.reduce(

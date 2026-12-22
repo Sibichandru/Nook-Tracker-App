@@ -90,6 +90,9 @@ const insertParams = (e: Expense): SqlParam[] => [
   e.updatedAt,
 ];
 
+/** Most rows `search` returns; the search screen says when it hits this. */
+export const SEARCH_LIMIT = 200;
+
 export const ExpensesRepo = {
   async create(input: NewExpense): Promise<Expense> {
     const db = await getDatabase();
@@ -247,8 +250,8 @@ export const ExpensesRepo = {
       `SELECT * FROM expenses
         WHERE (merchant LIKE ? OR note LIKE ?) AND status = 'confirmed'
         ORDER BY date DESC, time DESC
-        LIMIT 200`,
-      [pattern, pattern],
+        LIMIT ?`,
+      [pattern, pattern, SEARCH_LIMIT],
     );
     return rows.map(rowToExpense);
   },

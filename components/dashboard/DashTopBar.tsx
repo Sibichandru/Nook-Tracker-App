@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { AppState, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -42,6 +42,19 @@ export function DashTopBar({ scrollY }: DashTopBarProps) {
   const showPhoto = !!user?.photoURL && failedPhoto !== user.photoURL;
   const initials = initialsFromName(user?.displayName);
   const displayName = user?.displayName?.split(' ')[0] ?? 'Guest';
+  // The dashboard stays mounted for days, so the greeting is re-read whenever
+  // it regains focus or the app comes back to the foreground. `ui.today` alone
+  // wouldn't do: it only changes at midnight.
+  const [greeting, setGreeting] = useState(getGreeting);
+  useFocusEffect(
+    useCallback(() => {
+      setGreeting(getGreeting());
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') setGreeting(getGreeting());
+      });
+      return () => sub.remove();
+    }, []),
+  );
 
   const borderStyle = useAnimatedStyle(() => {
     const y = scrollY?.value ?? 0;
@@ -85,7 +98,7 @@ export function DashTopBar({ scrollY }: DashTopBarProps) {
           )}
         </LinearGradient>
         <View style={styles.nameCol}>
-          <Text style={styles.greeting}>{getGreeting()}</Text>
+          <Text style={styles.greeting}>{greeting}</Text>
           <Text style={styles.name} numberOfLines={1}>
             {displayName}
           </Text>

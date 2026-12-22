@@ -35,26 +35,31 @@ export async function syncAllowlist(): Promise<SyncAllowlistResult> {
     return { status: 'noop', reason: 'no-native-path' };
   }
   const uri = path.startsWith('file://') ? path : `file://${path}`;
-  // Read from the store at call time rather than taken as a parameter, so
-  // every caller (including the foreground drain, whose effect doesn't re-run
-  // when the list changes) always writes the current consent. Sorted, so the
-  // "already-current" comparison is stable.
-  const packages = effectivePackages(useStore.getState().settings);
-  const next = JSON.stringify(packages);
 
+  let existing: string | null = null;
   try {
     const info = await FileSystem.getInfoAsync(uri);
     if (info.exists) {
-      const existing = await FileSystem.readAsStringAsync(uri, {
+      existing = await FileSystem.readAsStringAsync(uri, {
         encoding: FileSystem.EncodingType.UTF8,
       });
-      if (existing === next) {
-        return { status: 'noop', reason: 'already-current' };
-      }
     }
   } catch {
     // Read failures fall through to the write so a corrupt file gets
     // repaired automatically.
+  }
+
+  // Read from the store at call time rather than taken as a parameter, so
+  // every caller (including the foreground drain, whose effect doesn't re-run
+  // when the list changes) always writes the current consent. Read after the
+  // awaits above, so when two syncs overlap the last write is the latest
+  // consent, never an older one. Sorted, so the comparison is stable.
+  // ponytail: relies on the native file calls running in the order they were
+  // made; chain the syncs on one promise if that ever stops holding.
+  const packages = effectivePackages(useStore.getState().settings);
+  const next = JSON.stringify(packages);
+  if (existing === next) {
+    return { status: 'noop', reason: 'already-current' };
   }
 
   await FileSystem.writeAsStringAsync(uri, next, {

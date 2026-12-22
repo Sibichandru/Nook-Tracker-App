@@ -23,13 +23,11 @@ import { PIcon } from '@/components/ui/PIcon';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { THEME } from '@/constants/theme';
 import { ExpensesRepo } from '@/lib/db/repositories';
+import { SEARCH_LIMIT } from '@/lib/db/repositories/expenses';
 import { groupByDate } from '@/lib/domain/dates';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 import type { Category, Expense } from '@/lib/types';
-
-// Must match `LIMIT 200` in the search query in lib/db/repositories/expenses.ts.
-const SEARCH_LIMIT = 200;
 
 export default function SearchScreen() {
   const { palette } = useTheme();

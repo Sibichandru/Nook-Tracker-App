@@ -1,7 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { formatINR } from '@/lib/domain/currency';
-import { fmtDay } from '@/lib/domain/dates';
+import { fmtDay, parseISODate } from '@/lib/domain/dates';
+import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 
 type DateGroupHeaderProps = {
@@ -12,10 +13,13 @@ type DateGroupHeaderProps = {
 export function DateGroupHeader({ date, dailyTotal }: DateGroupHeaderProps) {
   const { palette } = useTheme();
   const styles = makeStyles(palette);
+  // From the store, not the clock: it moves on at midnight and on resume, and
+  // subscribing re-renders the header so "Today" / "Yesterday" move with it.
+  const today = useStore((s) => s.ui.today);
 
   return (
     <View style={styles.row}>
-      <Text style={styles.label}>{fmtDay(date)}</Text>
+      <Text style={styles.label}>{fmtDay(date, parseISODate(today))}</Text>
       <Text style={styles.total}>{formatINR(dailyTotal)}</Text>
     </View>
   );

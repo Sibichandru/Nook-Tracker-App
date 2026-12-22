@@ -70,7 +70,8 @@ export function getRejectsUri(): string | null {
  */
 async function writeRejects(lines: string[]): Promise<void> {
   const uri = getRejectsUri();
-  if (!uri) return;
+  // Capture switched off mid-pass: don't recreate the file Settings cleared.
+  if (!uri || !useStore.getState().settings.notificationCaptureEnabled) return;
   try {
     await FileSystem.writeAsStringAsync(
       uri,
@@ -199,6 +200,11 @@ export async function drainNotificationQueue(): Promise<DrainResult> {
   // lost (a few ms instead of the whole pass); closing that needs a native
   // rename-and-drain handoff.
   const current = await FileSystem.readAsStringAsync(fileUri, UTF8);
+  // Capture switched off mid-pass: Settings has cleared (or is clearing) the
+  // queue, and writing it back would recreate it. Read now, after the last
+  // await. If the clear failed instead, the file stays whole and the next pass
+  // drops what this one inserted as duplicates.
+  if (!useStore.getState().settings.notificationCaptureEnabled) return result;
   await FileSystem.writeAsStringAsync(
     fileUri,
     remainingQueue(contents, current),

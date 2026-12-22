@@ -7,7 +7,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AddTxnSheet,
@@ -40,7 +40,10 @@ const HERO_FADE_DISTANCE = 360;
 
 export default function DashboardScreen() {
   const { palette } = useTheme();
-  const styles = makeStyles(palette);
+  // Edge-to-edge: the bottom inset is the system navigation bar, which the
+  // FAB and the end of the list must clear.
+  const insets = useSafeAreaInsets();
+  const styles = makeStyles(palette, insets.bottom);
 
   const expenses = useStore((s) => s.expenses);
   const activePeriod = useStore((s) => s.ui.activePeriod);
@@ -221,7 +224,7 @@ export default function DashboardScreen() {
   );
 }
 
-function makeStyles(palette: Palette) {
+function makeStyles(palette: Palette, bottomInset: number) {
   return StyleSheet.create({
     safe: {
       flex: 1,
@@ -233,7 +236,7 @@ function makeStyles(palette: Palette) {
     scrollContent: {
       padding: 16,
       // Clears the FAB: the old 14 gap + 40 tail spacer + 120 padding.
-      paddingBottom: 174,
+      paddingBottom: 174 + bottomInset,
     },
     top: {
       gap: 14,
@@ -242,7 +245,7 @@ function makeStyles(palette: Palette) {
     fabPin: {
       position: 'absolute',
       right: 18,
-      bottom: 22,
+      bottom: 22 + bottomInset,
     },
   });
 }

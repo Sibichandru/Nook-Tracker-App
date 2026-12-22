@@ -19,6 +19,7 @@ import {
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { parseTags } from '@/components/addTxn/parseTags';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { SectionTitle } from '@/components/ui/SectionTitle';
@@ -143,15 +144,11 @@ export const FilterSheet = forwardRef<FilterSheetRef>(
         const n = parseFloat(s.replace(/[^0-9.]/g, ''));
         return isNaN(n) ? undefined : n;
       };
-      const tags = tagsInput
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean);
       setFilters({
         ...draft,
         minAmount: parseAmount(minAmountText),
         maxAmount: parseAmount(maxAmountText),
-        tags,
+        tags: parseTags(tagsInput),
         ...(draft.period === 'custom'
           ? normalizeRange(draft.startDate, draft.endDate)
           : { startDate: undefined, endDate: undefined }),

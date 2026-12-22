@@ -261,7 +261,10 @@ export default function NotificationAppsScreen() {
           disabled={busy}
         />
 
-        {captureEnabled && setupHidden ? (
+        {/* The dashboard card shows only while access is missing (or on a
+            restrictive ROM, whose extra steps have their own buttons above),
+            so offer it back only then, or the message below would be false. */}
+        {captureEnabled && setupHidden && snap && !snap.granted ? (
           <Button
             label="Show setup steps"
             variant="secondary"

@@ -93,7 +93,8 @@ function HydrationGate({ children }: { children: ReactNode }) {
   const load = useCallback(() => {
     setError(false);
     hydrate().catch((e: unknown) => {
-      console.error('Store hydration failed:', e);
+      // Name only, as at module scope: a message could quote stored data.
+      console.error('Store hydration failed:', e instanceof Error ? e.name : typeof e);
       setError(true);
     });
   }, [hydrate]);
