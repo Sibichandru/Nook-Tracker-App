@@ -10,7 +10,7 @@
 import { strict as assert } from 'node:assert';
 
 import { effectivePackages, SMS_PACKAGES } from '../allowlist.ts';
-import { summarizeListenerLog } from '../health.ts';
+import { describeListenerHealth, summarizeListenerLog } from '../health.ts';
 import { parseNotification } from '../parser.ts';
 import {
   captureKey,
@@ -223,6 +223,11 @@ check('summarizeListenerLog: counts queue_full drops since the last capture', ()
   ].join('\n');
   assert.equal(summarizeListenerLog(log).queueFullSkipped, 2);
   assert.equal(summarizeListenerLog('').queueFullSkipped, 0);
+});
+
+check('describeListenerHealth: an impossible timestamp does not throw', () => {
+  const log = '2026-13-45T09:00:00.000Z POSTED pkg=a decision=accepted';
+  assert.match(describeListenerHealth(summarizeListenerLog(log)), /earlier/);
 });
 
 // ── runner ───────────────────────────────────────────────────────────────

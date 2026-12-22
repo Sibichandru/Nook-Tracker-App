@@ -180,7 +180,13 @@ class NookNotificationListenerService : NotificationListenerService() {
     }
 
     // A group summary repeats its children, which are captured on their own.
-    if (((notification.notification?.flags ?: 0) and Notification.FLAG_GROUP_SUMMARY) != 0) return
+    // Kept when no child is active, since then it is the only copy.
+    if (((notification.notification?.flags ?: 0) and Notification.FLAG_GROUP_SUMMARY) != 0 &&
+      hasActiveGroupChild(notification)
+    ) {
+      appendDebugLog("POSTED pkg=$pkg decision=dropped reason=group_summary")
+      return
+    }
 
     val extras = notification.notification?.extras
     if (extras == null) {
@@ -189,19 +195,19 @@ class NookNotificationListenerService : NotificationListenerService() {
     }
 
     // getCharSequence, not getString: a styled title arrives as a Spannable and
-    // getString returns null for it. The expanded text beats the one-line one.
+    // getString returns null for it.
     val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
-    val body = (
-      extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.takeIf { it.isNotBlank() }
-        ?: extras.getCharSequence(Notification.EXTRA_TEXT)
-      )?.toString() ?: ""
-    if (body.isBlank()) {
+    val bodies = listOfNotNull(
+      extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
+      extras.getCharSequence(Notification.EXTRA_TEXT),
+    ).map { it.toString() }.filter { it.isNotBlank() }
+    if (bodies.isEmpty()) {
       appendDebugLog("POSTED pkg=$pkg decision=dropped reason=blank_body")
       return
     }
 
-    val text = "$title\n$body"
-    if (text.none { it.isDigit() } || !AMOUNT_HINT_RE.containsMatchIn(text)) {
+    // The expanded text first; the one-line text when only it shows an amount.
+    val body = bodies.firstOrNull { hasAmountHint("$title\n$it") } ?: run {
       appendDebugLog("POSTED pkg=$pkg decision=dropped reason=no_amount")
       return
     }
@@ -243,6 +249,17 @@ class NookNotificationListenerService : NotificationListenerService() {
     if (accepted) {
       appendDebugLog("POSTED pkg=$pkg decision=accepted")
     }
+  }
+
+  private fun hasAmountHint(text: String): Boolean =
+    text.any { it.isDigit() } && AMOUNT_HINT_RE.containsMatchIn(text)
+
+  /** Whether another active notification shares this one's group. */
+  private fun hasActiveGroupChild(sbn: StatusBarNotification): Boolean = try {
+    activeNotifications?.any { it.groupKey == sbn.groupKey && it.key != sbn.key } == true
+  } catch (e: Exception) {
+    // Not bound (SecurityException) or a binder failure: keep the summary.
+    false
   }
 
   override fun onListenerConnected() {

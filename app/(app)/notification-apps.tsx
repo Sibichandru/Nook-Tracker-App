@@ -163,7 +163,7 @@ export default function NotificationAppsScreen() {
     AsyncStorage.removeItem(NOTIFICATION_SETUP_DISMISS_KEY)
       .then(() => {
         setSetupHidden(false);
-        setMessage('Any setup steps still to do are back on the dashboard.');
+        setMessage('Setup steps will show on the dashboard next time you open Tuckaway.');
       })
       .catch(() => setMessage('Couldn’t bring back the setup steps. Please try again.'));
   };

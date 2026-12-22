@@ -63,8 +63,14 @@ const WHEN = new Intl.DateTimeFormat('en-IN', {
   hour12: true,
 });
 
-/** Log timestamps are UTC ISO strings; show them in the phone's local time. */
-const when = (iso: string) => WHEN.format(new Date(iso));
+/**
+ * Log timestamps are UTC ISO strings; show them in the phone's local time. A
+ * well-shaped but impossible one (month 13) would make `format` throw.
+ */
+const when = (iso: string) => {
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? 'earlier' : WHEN.format(d);
+};
 
 /** Leading ISO-8601 timestamp written by appendDebugLog. */
 const TIMESTAMP_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)\s+(.*)$/;
