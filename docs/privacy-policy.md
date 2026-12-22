@@ -37,7 +37,7 @@ Capture is off until you turn on "Capture from notifications" in Settings and ag
 - **When a transaction is found:** it is added to your "to review" list. The notification's title and text are saved as its note, so you can see what was read.
 - **When no transaction is found:** the text is deleted. Tuckaway keeps only which app it came from and why it was not used, for the diagnostics report.
 - **Removing a "to review" item:** its note (the notification text) and merchant name are deleted. Its amount, date and time are kept as a hidden record, along with whether it was money in or out, its category and its payment method, so the same payment is not added again. Hidden records stay on your phone until you uninstall Tuckaway or clear its storage.
-- **Keeping a "to review" item:** it becomes a normal transaction, note included. You can edit or clear the note. It stays until you delete it or uninstall the app. Deleting a transaction deletes it from Tuckaway entirely.
+- **Keeping a "to review" item:** it becomes a normal transaction, note included. You can edit or clear the note. It stays until you delete it or uninstall the app. Deleting a transaction does not change CSV files you already exported.
 - **Turning Capture off:** Tuckaway stops reading notifications at once. It deletes notifications still waiting to be checked, and its list of ones it could not use. Transactions you kept, and items still to review, are not deleted.
 
 With Capture off, Tuckaway reads nothing, even if Notification access is still on. You can also turn off Notification access for Tuckaway in your phone's Android settings at any time.
@@ -52,13 +52,13 @@ The Capture screen has a "Share diagnostics" button. It creates a text report th
 - for notifications Tuckaway could not use, the app and the reason;
 - a log of which apps posted notifications while Capture was on (so it can show which other apps are on your phone), when, and whether each was captured or skipped.
 
-It contains no notification text, amounts or transactions. The report is created only when you tap "Share diagnostics", and it goes only where you send it using your phone's share menu. When you come back from the share menu, Tuckaway deletes its temporary copy, whether you shared it or not. The log it is built from stays on your phone. When it grows past 64 KB, it is cleared and starts again.
+It contains no notification text, amounts or transactions. The report is created only when you tap "Share diagnostics", and it goes only where you send it using your phone's share menu. A temporary copy of the report is kept in Tuckaway's private storage and removed the next time you export or share a report, or the next time Tuckaway starts. The log it is built from stays on your phone. When it grows past 64 KB, it is cleared and starts again.
 
 ## Exporting and importing
 
 Settings → Export to CSV creates a file of your kept transactions: date, time, type, amount, category, merchant, payment method, note, tags, source, status and an internal ID. Notes of captured transactions can contain notification text.
 
-The file is created only when you choose to export, and it goes only where you send it using your phone's share menu. Once you share it, that app or service handles it under its own policy. When you come back from the share menu, Tuckaway deletes its temporary copy, whether you shared it or not.
+The file is created only when you choose to export, and it goes only where you send it using your phone's share menu. Once you share it, that app or service handles it under its own policy. A temporary copy of the file is kept in Tuckaway's private storage and removed the next time you export or the next time Tuckaway starts.
 
 Settings → Import from CSV reads a file you choose. It is read on your phone only.
 
