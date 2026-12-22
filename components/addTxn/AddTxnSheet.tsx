@@ -42,7 +42,7 @@ import { initialSheetState, sheetReducer, type SheetStep } from './sheetState';
 export type AddTxnSheetRef = {
   openCreate: () => void;
   openEdit: (expense: Expense) => void;
-  /** Open a pending detection for one-shot confirm/reject. */
+  /** Open a to-review transaction for one-shot confirm/reject. */
   openReview: (expense: Expense) => void;
   close: () => void;
 };
@@ -170,12 +170,12 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
     const handleReject = () => {
       if (state.mode !== 'review' || !state.initial) return;
       Alert.alert(
-        'Reject this detection?',
-        'It will be removed from your pending list and its message text deleted.',
+        'Remove this?',
+        'It will be removed from your to-review list and its message text deleted.',
         [
           { text: 'Cancel', style: 'cancel' },
           {
-            text: 'Reject',
+            text: 'Remove',
             style: 'destructive',
             onPress: () => {
               const id = state.initial?.id;
@@ -298,7 +298,7 @@ export const AddTxnSheet = forwardRef<AddTxnSheetRef>(
                 }
                 deleteLabel={
                   state.mode === 'review'
-                    ? 'Reject detection'
+                    ? 'Remove'
                     : 'Delete transaction'
                 }
               />

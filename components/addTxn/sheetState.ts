@@ -73,7 +73,7 @@ export function sheetReducer(
         initial: action.expense,
         draft: fromExpense(action.expense),
         // Land on Category step for parsed rows so the user has to confirm
-        // an uncategorized detection before they can hit Confirm.
+        // an uncategorized transaction before they can hit Confirm.
         step: action.expense.categoryId === 'uncategorized' ? 1 : 2,
         errors: {},
       };

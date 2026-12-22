@@ -49,6 +49,15 @@ export function StepCategory({
     }
   }, [categories, onCategoryChange]);
 
+  // Forget the snapshot on leaving the step so a later, unrelated category is
+  // never auto-selected.
+  useEffect(
+    () => () => {
+      knownIds.current = null;
+    },
+    [],
+  );
+
   return (
     <View style={styles.container}>
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -62,7 +71,12 @@ export function StepCategory({
               accessibilityRole="button"
               accessibilityState={{ selected }}
               accessibilityLabel={c.name}
-              onPress={() => onCategoryChange(c.id)}
+              onPress={() => {
+                // Picking a tile means the add-category sheet was dismissed
+                // without creating anything: drop the snapshot.
+                knownIds.current = null;
+                onCategoryChange(c.id);
+              }}
               style={[
                 styles.tile,
                 {
