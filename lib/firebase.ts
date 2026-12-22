@@ -21,12 +21,12 @@ import { type Auth, getAuth, initializeAuth } from 'firebase/auth';
 import { getReactNativePersistence } from 'firebase/auth';
 
 const firebaseConfig = {
-  apiKey: 'AIzaSyCGXcxGPfxMceR2UHFau_IJYy6f1zl6mHc',
-  authDomain: 'nook-dev-mobile.firebaseapp.com',
-  projectId: 'nook-dev-mobile',
-  storageBucket: 'nook-dev-mobile.firebasestorage.app',
-  messagingSenderId: '989000273329',
-  appId: '1:989000273329:web:d66701e846dcbac2f2c190',
+  apiKey: 'AIzaSyCa-ZIuyiUWYyth0OW0qdMase9m3qg8Vw8',
+  authDomain: 'quietshelf-a100c.firebaseapp.com',
+  projectId: 'quietshelf-a100c',
+  storageBucket: 'quietshelf-a100c.firebasestorage.app',
+  messagingSenderId: '577438041705',
+  appId: '1:577438041705:web:80501a376053ad408444f8',
 };
 
 const app: FirebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);

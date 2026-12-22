@@ -35,7 +35,7 @@ export { authErrorMessage } from "./domain/accountDeletion.ts";
 // switched off.
 
 const WEB_CLIENT_ID =
-  "989000273329-l6ohdfil4n89cv1fc20i83v9c35s8pfg.apps.googleusercontent.com";
+  "577438041705-o38g6lhjp0c3sphtl7ir5kbl2g6v1tqt.apps.googleusercontent.com";
 
 export function configureGoogleSignIn(): void {
   GoogleSignin.configure({

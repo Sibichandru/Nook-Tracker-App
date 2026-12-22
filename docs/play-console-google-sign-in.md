@@ -4,8 +4,8 @@ For the developer. Not for end users. Items marked **unverified** could not be c
 
 ## What you need to do in Firebase
 
-1. Open the same Firebase project as before. Go to Project settings → Your apps → Add app → Android.
-2. Enter package name `com.quietshelf.tuckaway`. Register the app.
+1. Open the Quiet Shelf Firebase project (`quietshelf-a100c`). The Web client ID in `lib/auth.ts` and the web app config in `lib/firebase.ts` must both come from this project. Go to Project settings → Your apps → Add app → Android.
+2. Enter package name `com.quietshelf.tuckaway`. Register the app. Skip the `google-services.json`, Gradle plugin and Firebase BoM steps the console shows next; this app does not use them.
 3. Add the SHA-1 and SHA-256 fingerprints of the EAS upload keystore. Run `eas credentials -p android`, choose the build profile, and read the fingerprints listed (**unverified**; fallback: `keytool -list -v -keystore <file>`).
 4. After you create the app in Play Console and upload the first bundle, open Play Console → App integrity → Play app signing. Copy the SHA-1 and SHA-256 of the **App signing key**. Whether this is visible before the first upload is **unverified**.
 5. Come back to Firebase → Project settings → your Android app → Add fingerprint, and add the Play app signing fingerprints. If you skip this, sign-in fails for testers with `DEVELOPER_ERROR` (code 10).
