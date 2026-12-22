@@ -49,6 +49,8 @@ function csvEscape(raw: string | null): string {
 // and '|' becomes '\\|'. On import a backslash only escapes '\\' or '|'; any
 // other backslash stays literal, and a tag with neither character is written
 // unchanged, so exports made before this rule still import the same.
+// Known incompatibility: a pre-escaping file whose tag ended in a backslash and was
+// followed by another tag now imports as one tag.
 const escapeTag = (t: string): string => t.replace(/[\\|]/g, '\\$&');
 
 function splitTags(raw: string): string[] {

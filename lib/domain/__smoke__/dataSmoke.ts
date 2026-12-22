@@ -153,6 +153,13 @@ check('csv: export then import returns the same data for awkward values', () => 
       time: '10:00',
     }),
   );
+  rows.push(
+    row({ tags: ['end\\', 'next'] }),
+    row({ tags: ['a\\|b'] }),
+    row({ tags: ['\\'] }),
+    row({ tags: ['|'] }),
+    row({ tags: ['x\\\\|y'] }),
+  );
   const back = roundTrip(rows);
   assert.deepEqual(back.invalid, []);
   assert.deepEqual(back.valid, rows.map((r) => ({ ...r, categoryId: 'uncategorized' })));
