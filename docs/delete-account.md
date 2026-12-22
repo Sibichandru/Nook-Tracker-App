@@ -12,7 +12,7 @@ The account is deleted immediately.
 
 ## Option 2: without the app
 
-Email CONTACT_EMAIL_PLACEHOLDER from the email address of the Google account. Use the subject "Delete my Tuckaway account". The account will be deleted within 30 days.
+Email sibi.sibichandru@gmail.com from the email address of the Google account. Use the subject "Delete my Tuckaway account". The account will be deleted within 30 days.
 
 ## What is deleted
 

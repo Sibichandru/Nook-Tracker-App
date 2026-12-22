@@ -19,8 +19,8 @@ If you use a different Firebase project instead, change two things by hand: the 
 1. Open Google Cloud console for the Firebase project → Google Auth Platform.
 2. Set User type to External and publishing status to In production.
 3. Fill in the app name, user support email and developer contact email.
-4. Add the privacy policy URL: `https://github.com/Sibichandru/Nook-Tracker-App/blob/main/docs/privacy-policy.md`
-5. The app uses only the basic scopes (openid, email, profile), so Google verification is not needed.
+4. Leave the logo and the app domain links (home page, privacy policy, terms) empty for now. Google only shows the app name and logo after brand verification, which needs a home page and privacy policy on a domain you own and verify in Search Console; a github.com link cannot be verified. Sign-in works without it.
+5. The app uses only the basic scopes (openid, email, profile). Do not add scopes under Data Access. Check Verification Center for the current status; Google's pages disagree on whether a basic-scope app in production needs any verification (**unverified**).
 
 ## Build and test
 
@@ -64,7 +64,6 @@ If you use a different Firebase project instead, change two things by hand: the 
 
 ## Before you publish
 
-- [ ] Replace `CONTACT_EMAIL_PLACEHOLDER` in `docs/privacy-policy.md` and `docs/delete-account.md`.
 - [ ] Make sure both docs are on the repo's default branch. The in-app links point at `main`.
 - [ ] Confirm the free plan's 3,000 daily active user cap is acceptable.
 - [ ] Add the Play app signing fingerprints to Firebase.

@@ -62,4 +62,4 @@ If a future version changes how your data is handled, this policy will be update
 
 ## Contact
 
-Questions about this policy: open an issue at https://github.com/Sibichandru/Nook-Tracker-App/issues or email CONTACT_EMAIL_PLACEHOLDER
+Questions about this policy: open an issue at https://github.com/Sibichandru/Nook-Tracker-App/issues or email sibi.sibichandru@gmail.com
