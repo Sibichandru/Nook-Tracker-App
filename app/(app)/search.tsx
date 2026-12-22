@@ -33,12 +33,28 @@ export default function SearchScreen() {
   const sheetRef = useRef<AddTxnSheetRef>(null);
 
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Expense[]>([]);
+  const [matches, setMatches] = useState<Expense[]>([]);
   const [searching, setSearching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const categories = useStore((s) => s.categories);
   const density = useStore((s) => s.settings.density);
   const deleteExpense = useStore((s) => s.deleteExpense);
+  const storeExpenses = useStore((s) => s.expenses);
+
+  // Live rows by id: edits made through the sheet show without re-searching.
+  const liveById = useMemo(
+    () => new Map(storeExpenses.map((e) => [e.id, e])),
+    [storeExpenses],
+  );
+  const results = useMemo(() => {
+    const out: Expense[] = [];
+    for (const m of matches) {
+      const live = liveById.get(m.id);
+      if (live && live.status === 'confirmed') out.push(live);
+    }
+    return out;
+  }, [matches, liveById]);
 
   const categoriesById = useMemo<Map<string, Category>>(
     () => new Map(categories.map((c) => [c.id, c])),
@@ -55,19 +71,23 @@ export default function SearchScreen() {
   useEffect(() => {
     const trimmed = query.trim();
     if (!trimmed) {
-      setResults([]);
+      setMatches([]);
       setSearching(false);
+      setError(null);
       return;
     }
     let cancelled = false;
     setSearching(true);
+    setError(null);
     const timer = setTimeout(() => {
       ExpensesRepo.search(trimmed)
         .then((rows) => {
-          // Pending detections are reviewed from the dashboard's pending tray,
-          // not surfaced here. Iter 35 adds an opt-in toggle for rejected rows.
+          if (!cancelled) setMatches(rows);
+        })
+        .catch(() => {
           if (!cancelled) {
-            setResults(rows.filter((r) => r.status === 'confirmed'));
+            setMatches([]);
+            setError('Search failed. Please try again.');
           }
         })
         .finally(() => {
@@ -92,11 +112,11 @@ export default function SearchScreen() {
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: async () => {
-          await deleteExpense(expense.id);
-          // Drop it from local results too so the row vanishes from the
-          // list without re-running the search.
-          setResults((rs) => rs.filter((r) => r.id !== expense.id));
+        onPress: () => {
+          // The store drops the row, so it leaves the results too.
+          deleteExpense(expense.id).catch(() => {
+            Alert.alert('Could not delete', 'Please try again.');
+          });
         },
       },
     ]);
@@ -104,7 +124,8 @@ export default function SearchScreen() {
 
   const trimmed = query.trim();
   const isEmpty = !trimmed;
-  const noResults = trimmed && !searching && results.length === 0;
+  const noResults =
+    trimmed && !searching && !error && results.length === 0;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -127,7 +148,7 @@ export default function SearchScreen() {
           />
           <TextInput
             ref={inputRef}
-            placeholder="Search merchants, notes…"
+            placeholder="Search transactions"
             placeholderTextColor={palette.inkSoft}
             value={query}
             onChangeText={setQuery}
@@ -140,7 +161,7 @@ export default function SearchScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Clear search"
-              hitSlop={6}
+              style={styles.clearBtn}
               onPress={() => setQuery('')}
             >
               <PIcon
@@ -162,8 +183,15 @@ export default function SearchScreen() {
         {isEmpty ? (
           <EmptyState
             icon="search"
-            title="Search your expenses"
-            hint="Type a merchant name or note to find matching transactions."
+            title="Search your transactions"
+            hint="Type a merchant or note to find matching transactions."
+            palette={palette}
+          />
+        ) : error ? (
+          <EmptyState
+            icon="close"
+            title="Search failed"
+            hint={error}
             palette={palette}
           />
         ) : noResults ? (
@@ -208,6 +236,11 @@ export default function SearchScreen() {
                 </Card>
               );
             })}
+            {!searching && results.length >= 200 ? (
+              <Text style={styles.resultsCount}>
+                Showing the first 200 transactions.
+              </Text>
+            ) : null}
             {searching ? (
               <View style={styles.searchingIndicator}>
                 <ActivityIndicator color={palette.inkMuted} />
@@ -302,6 +335,13 @@ function makeStyles(palette: Palette) {
       backgroundColor: palette.surfaceAlt,
       borderWidth: 1,
       borderColor: palette.border,
+    },
+    clearBtn: {
+      width: 48,
+      height: 48,
+      margin: -14,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     input: {
       flex: 1,
