@@ -53,7 +53,6 @@
           "defaultChannel": "pending-review"
         }
       ],
-      "expo-web-browser",
       [
         "expo-build-properties",
         {
@@ -63,7 +62,8 @@
         }
       ],
       "expo-sqlite",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true,
