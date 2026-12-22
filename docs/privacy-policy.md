@@ -52,7 +52,7 @@ Exporting to CSV happens only when you ask for it. The file goes wherever you ch
 **Your account.** If you signed in, you can delete your account in two ways:
 
 - In the app: Settings → Delete account. This deletes your account record immediately.
-- Without the app: follow the steps at https://github.com/Sibichandru/Nook-Tracker-App/blob/main/docs/delete-account.md
+- Without the app: follow the steps on the [account deletion page](delete-account.md)
 
 **Data on your phone.** Uninstalling Tuckaway deletes all the data it stored on your phone. Because Android's cloud backup is disabled for Tuckaway, no copy is left behind in a backup. Deleting your account does not delete this data, because it was never on a server.
 

@@ -14,12 +14,21 @@ For the developer. Not for end users. Items marked **unverified** could not be c
 
 If you use a different Firebase project instead, change two things by hand: the Web client ID constant in `lib/auth.ts`, and the web config in `lib/firebase.ts`.
 
+## Public pages (Firebase Hosting)
+
+The home page, privacy policy and account-deletion page are served free from Firebase Hosting. They are built from `docs/privacy-policy.md` and `docs/delete-account.md` each time you deploy.
+
+1. Sign in once: `npx firebase-tools login` (add `--no-localhost` if no browser opens on this machine).
+2. Deploy: `npx firebase-tools deploy --only hosting`. Needs Python 3 with the `markdown` package.
+3. Open `https://quietshelf-a100c.firebaseapp.com`, `/privacy-policy` and `/delete-account` and check each loads.
+4. Redeploy whenever you edit either Markdown file. The app's Settings links point at these pages.
+
 ## Google Auth Platform (OAuth consent screen)
 
 1. Open Google Cloud console for the Firebase project → Google Auth Platform.
 2. Set User type to External and publishing status to In production.
 3. Fill in the app name, user support email and developer contact email.
-4. Leave the logo and the app domain links (home page, privacy policy, terms) empty for now. Google only shows the app name and logo after brand verification, which needs a home page and privacy policy on a domain you own and verify in Search Console; a github.com link cannot be verified. Sign-in works without it.
+4. Under Branding, set Application home page to `https://quietshelf-a100c.firebaseapp.com` and Application privacy policy link to `https://quietshelf-a100c.firebaseapp.com/privacy-policy`. Both fields are required. Leave the terms of service link and the logo empty. `quietshelf-a100c.firebaseapp.com` is already listed under Authorized domains. Deploy the public pages first (see below) so the links work.
 5. The app uses only the basic scopes (openid, email, profile). Do not add scopes under Data Access. Check Verification Center for the current status; Google's pages disagree on whether a basic-scope app in production needs any verification (**unverified**).
 
 ## Build and test
@@ -45,7 +54,7 @@ If you use a different Firebase project instead, change two things by hand: the 
 
 ## Play Console forms
 
-1. App content → Privacy policy: enter the privacy policy URL from above.
+1. App content → Privacy policy: enter `https://quietshelf-a100c.firebaseapp.com/privacy-policy`.
 2. App content → Data safety. Suggested answers. Every row marked "confirm" is an inference you must check.
 
 | Question | Answer | Why |
@@ -58,7 +67,7 @@ If you use a different Firebase project instead, change two things by hand: the 
 | Encrypted in transit | Yes | Data is encrypted in transit |
 | Users can request deletion | Yes | Enter the account deletion URL below |
 
-3. Account deletion URL: `https://github.com/Sibichandru/Nook-Tracker-App/blob/main/docs/delete-account.md`. Assume this applies to closed tests too (**unverified**).
+3. Account deletion URL: `https://quietshelf-a100c.firebaseapp.com/delete-account`. Assume this applies to closed tests too (**unverified**).
 4. App access: choose that all functionality is available without special access. Add a note that Google sign-in is optional. Confidence is medium.
 5. Closed test: a personal account created after 13 Nov 2023 needs at least 12 testers opted in for 14 consecutive days before you can apply for production access.
 

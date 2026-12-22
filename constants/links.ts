@@ -1,4 +1,5 @@
+// Public pages on Firebase Hosting, built from docs/*.md by scripts/build-site.py.
 export const PRIVACY_POLICY_URL =
-  'https://github.com/Sibichandru/Nook-Tracker-App/blob/main/docs/privacy-policy.md';
+  'https://quietshelf-a100c.firebaseapp.com/privacy-policy';
 export const ACCOUNT_DELETION_URL =
-  'https://github.com/Sibichandru/Nook-Tracker-App/blob/main/docs/delete-account.md';
+  'https://quietshelf-a100c.firebaseapp.com/delete-account';

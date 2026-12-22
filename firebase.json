@@ -1,0 +1,8 @@
+{
+  "hosting": {
+    "public": "site",
+    "cleanUrls": true,
+    "predeploy": ["python3 scripts/build-site.py"],
+    "ignore": ["**/.*"]
+  }
+}

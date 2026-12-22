@@ -49,3 +49,7 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Firebase Hosting: generated pages and CLI cache
+site/
+.firebase/
