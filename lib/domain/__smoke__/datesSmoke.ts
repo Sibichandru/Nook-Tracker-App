@@ -65,10 +65,11 @@ check('monthlyTotalsAsDaily buckets by local month', () => {
   assert.deepEqual(monthlyTotalsAsDaily([e], 1, ref), [{ date: '2026-12-01', amount: 50 }]);
 });
 
-check('fmtTime: 12-hour, empty for 00:00', () => {
+check('fmtTime: 12-hour, midnight is 12:00 am', () => {
   assert.equal(fmtTime('14:05'), '2:05 pm');
   assert.equal(fmtTime('09:30'), '9:30 am');
-  assert.equal(fmtTime('00:00'), '');
+  assert.equal(fmtTime('00:00'), '12:00 am');
+  assert.equal(fmtTime('12:00'), '12:00 pm');
   assert.equal(fmtTime(''), '');
 });
 

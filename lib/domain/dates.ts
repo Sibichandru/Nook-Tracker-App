@@ -47,12 +47,13 @@ const DATE = new Intl.DateTimeFormat('en-IN', {
 });
 
 /**
- * `HH:MM` → "2:05 pm". Returns '' for "00:00": recurring and imported rows
- * have no real time and are stored as "00:00", so that value means "unknown".
- * (A genuine midnight transaction is hidden too — accepted trade-off.)
+ * `HH:MM` → "2:05 pm"; "00:00" → "12:00 am". Always formats. Recurring-generated
+ * and imported rows have no real time and store "00:00", so callers that know a
+ * row is one of those decide for themselves whether to show the time.
+ * Returns '' only for malformed input.
  */
 export function fmtTime(hhmm: string): string {
-  if (!hhmm || hhmm === '00:00') return '';
+  if (!hhmm) return '';
   const [h, m] = hhmm.split(':').map(Number);
   if (!Number.isFinite(h) || !Number.isFinite(m)) return '';
   return TIME.format(new Date(2000, 0, 1, h, m));

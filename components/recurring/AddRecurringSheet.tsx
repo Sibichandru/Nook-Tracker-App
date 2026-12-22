@@ -301,7 +301,7 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
             {frequency !== 'daily' ? (
               <View style={styles.field}>
                 <Text style={styles.label}>
-                  EVERY HOW MANY {frequency === 'weekly' ? 'WEEKS' : 'MONTHS'}
+                  {frequency === 'weekly' ? 'WEEKS' : 'MONTHS'} BETWEEN REPEATS
                 </Text>
                 <BottomSheetTextInput
                   keyboardType="number-pad"
