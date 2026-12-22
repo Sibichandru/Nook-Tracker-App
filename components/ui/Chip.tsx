@@ -49,7 +49,7 @@ export function Chip({
       accessibilityState={{ selected: active }}
       onPress={onPress}
       // 36dp chip + 6dp slop above and below = 48dp touch area.
-      hitSlop={6}
+      hitSlop={{ top: 6, bottom: 6 }}
       style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
     >
       {content}

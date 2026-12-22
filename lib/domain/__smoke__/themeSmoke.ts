@@ -62,6 +62,9 @@ for (const scheme of schemes) {
     check(`${scheme} ${key}: text on the accent fill ≥ 4.5`, () =>
       atLeast(a.onFill, a.fill, 4.5),
     );
+    check(`${scheme} ${key}: accent fill on surface ≥ 3`, () =>
+      atLeast(a.fill, p.surface, 3),
+    );
     check(`${scheme} ${key}: accent ink on bg and surface ≥ 4.5`, () => {
       atLeast(a.ink, p.bg, 4.5);
       atLeast(a.ink, p.surface, 4.5);

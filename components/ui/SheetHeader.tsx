@@ -27,7 +27,7 @@ export function SheetHeader({
   const { palette } = useTheme();
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, onClose || right ? styles.tall : null]}>
       {onClose ? (
         <Pressable
           accessibilityRole="button"
@@ -55,8 +55,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: THEME.space.xs,
-    minHeight: 48,
     paddingHorizontal: THEME.space.xs,
+  },
+  // Only when there is a control to tap; a title-only header stays short.
+  tall: {
+    minHeight: 48,
   },
   close: {
     width: 48,

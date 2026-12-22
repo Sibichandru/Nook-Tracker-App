@@ -37,7 +37,7 @@ export function SegmentedControl<T extends string>({
             }}
             // 40dp segment + the bar's 4dp padding above and below = 48dp,
             // all inside the bar's own bounds.
-            hitSlop={4}
+            hitSlop={{ top: 4, bottom: 4 }}
             style={({ pressed }) => [
               styles.button,
               active && styles.buttonActive,

@@ -20,7 +20,13 @@ export function TextField({ label, amount, style, ...input }: TextFieldProps) {
 
   return (
     <View style={styles.field}>
-      <Text style={[styles.label, { color: palette.inkMuted }]}>{label}</Text>
+      {/* The input carries the label for screen readers; don't read it twice. */}
+      <Text
+        importantForAccessibility="no"
+        style={[styles.label, { color: palette.inkMuted }]}
+      >
+        {label}
+      </Text>
       <BottomSheetTextInput
         accessibilityLabel={label}
         placeholderTextColor={palette.inkSoft}

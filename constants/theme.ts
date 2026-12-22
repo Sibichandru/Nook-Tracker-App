@@ -15,8 +15,9 @@ export const ON_FILL = "#FFFFFF";
 /**
  * Per accent:
  * - base: brand colour for non-text marks (chart bars, dots, toggle track)
- * - fill: solid background that carries `ON_FILL` text (≥ 4.5:1). Equal to
- *   base when base already passes; otherwise base mixed toward deep.
+ * - fill: solid background that carries `ON_FILL` text (≥ 4.5:1) and stays
+ *   ≥ 3:1 against the light and dark surface. Teal/coral/amber: base mixed
+ *   toward deep; indigo: base; plum: a lighter base so it shows on dark.
  * - deep: accent text on light surfaces
  * - soft / softDark: tint behind accent marks, light / dark scheme
  * - inkDark: accent text on dark surfaces
@@ -26,7 +27,7 @@ export const ACCENTS = {
   indigo: { base: "#5457E8", deep: "#3A3CBF", soft: "#E4E4FB", name: "Indigo", fill: "#5457E8", softDark: "#262A4D", inkDark: "#7B7EED" },
   coral: { base: "#E56A4F", deep: "#B4482E", soft: "#FCE4DC", name: "Coral", fill: "#C25238", softDark: "#4A2F27", inkDark: "#E56A4F" },
   amber: { base: "#C78A1A", deep: "#8E6110", soft: "#F7E9C8", name: "Amber", fill: "#9C6B12", softDark: "#423719", inkDark: "#C78A1A" },
-  plum: { base: "#8A3D7A", deep: "#5F2855", soft: "#F0DAEA", name: "Plum", fill: "#8A3D7A", softDark: "#332431", inkDark: "#AE79A3" },
+  plum: { base: "#8A3D7A", deep: "#5F2855", soft: "#F0DAEA", name: "Plum", fill: "#9D488C", softDark: "#332431", inkDark: "#AE79A3" },
 } as const;
 
 /** The accent as components see it for one scheme (what `useTheme().accent` returns). */
