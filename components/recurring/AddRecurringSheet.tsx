@@ -155,13 +155,18 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
       [windowHeight],
     );
 
-    const canSave = !!(
-      categoryId &&
-      merchant.trim() &&
-      parseFloat(amountText) > 0 &&
-      (frequency !== 'monthly' || hasValidMonthDay) &&
-      (frequency !== 'weekly' || byWeekDays.length > 0)
-    );
+    const problem = !(parseFloat(amountText) > 0)
+      ? 'Enter an amount above 0.'
+      : !merchant.trim()
+        ? 'Enter a merchant.'
+        : !categoryId
+          ? 'Pick a category.'
+          : frequency === 'monthly' && !hasValidMonthDay
+            ? 'Enter a day of the month from 1 to 31.'
+            : frequency === 'weekly' && byWeekDays.length === 0
+              ? 'Pick at least one day.'
+              : null;
+    const canSave = problem === null;
 
     return (
       <BottomSheetModal
@@ -296,7 +301,7 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
             {frequency !== 'daily' ? (
               <View style={styles.field}>
                 <Text style={styles.label}>
-                  EVERY N {frequency === 'weekly' ? 'WEEK(S)' : 'MONTH(S)'}
+                  EVERY HOW MANY {frequency === 'weekly' ? 'WEEKS' : 'MONTHS'}
                 </Text>
                 <BottomSheetTextInput
                   keyboardType="number-pad"
@@ -311,8 +316,9 @@ export const AddRecurringSheet = forwardRef<AddRecurringSheetRef>(
           </View>
 
           <View style={styles.footer}>
+            {problem ? <Text style={styles.hint}>{problem}</Text> : null}
             <Button
-              label="Save recurring"
+              label="Save recurring expense"
               variant="primary"
               icon="check"
               onPress={() => void run(handleSave)}
@@ -410,6 +416,13 @@ function makeStyles(palette: Palette) {
     },
     footer: {
       paddingTop: 4,
+      gap: 8,
+    },
+    hint: {
+      fontFamily: 'Inter_400Regular',
+      fontSize: 12,
+      color: palette.inkMuted,
+      textAlign: 'center',
     },
   });
 }

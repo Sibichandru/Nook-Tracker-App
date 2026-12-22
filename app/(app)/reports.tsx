@@ -18,6 +18,7 @@ import {
   topCategoryBuckets,
 } from '@/lib/domain/charts';
 import { formatINR } from '@/lib/domain/currency';
+import { avgDayCount } from '@/lib/domain/spend';
 import { toISODate } from '@/lib/domain/dates';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
@@ -67,7 +68,7 @@ export default function ReportsScreen() {
     [inRange],
   );
 
-  const avgPerDay = days > 0 ? total / days : 0;
+  const avgPerDay = total / avgDayCount(days, confirmedExpenses);
 
   const buckets = useMemo(
     () => topCategoryBuckets(inRange, categoriesById, 999),
@@ -104,12 +105,12 @@ export default function ReportsScreen() {
         <Card padding={20} radius={20} elevation="sm">
           <View style={styles.summaryRow}>
             <View style={styles.summaryItem}>
-              <Text style={styles.summaryLabel}>TOTAL</Text>
+              <Text style={styles.summaryLabel}>Total</Text>
               <Text style={styles.summaryAmount}>{formatINR(total)}</Text>
             </View>
             <View style={styles.summaryDivider} />
             <View style={styles.summaryItem}>
-              <Text style={styles.summaryLabel}>AVG / DAY</Text>
+              <Text style={styles.summaryLabel}>Avg per day</Text>
               <Text style={styles.summaryAmount}>
                 {formatINR(Math.round(avgPerDay))}
               </Text>
@@ -134,11 +135,17 @@ export default function ReportsScreen() {
         {buckets.length > 0 ? (
           <Section title="Breakdown" palette={palette}>
             <Card padding={4} radius={14} elevation="sm">
-              {buckets.map((b) => {
+              {buckets.map((b, i) => {
                 const cat = categoriesById.get(b.categoryId);
                 const percentage = total > 0 ? (b.amount / total) * 100 : 0;
                 return (
-                  <View key={b.categoryId} style={styles.bucketRow}>
+                  <View
+                    key={b.categoryId}
+                    style={[
+                      styles.bucketRow,
+                      i === buckets.length - 1 && styles.bucketRowLast,
+                    ]}
+                  >
                     {cat ? (
                       <IconCircle
                         name={categoryIcon(cat)}
@@ -254,6 +261,7 @@ function makeStyles(palette: Palette) {
       fontFamily: 'Inter_600SemiBold',
       fontSize: 10,
       letterSpacing: 0.6,
+      textTransform: 'uppercase',
       color: palette.inkMuted,
     },
     summaryAmount: {
@@ -270,6 +278,9 @@ function makeStyles(palette: Palette) {
       paddingVertical: 10,
       borderBottomWidth: 1,
       borderBottomColor: palette.border,
+    },
+    bucketRowLast: {
+      borderBottomWidth: 0,
     },
     swatch: {
       width: 28,

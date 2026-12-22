@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -15,6 +15,7 @@ import {
   categoryIcon,
 } from '@/components/ui/categoryVisuals';
 import { formatINR } from '@/lib/domain/currency';
+import { monthSpendByCategory } from '@/lib/domain/spend';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 
@@ -25,6 +26,8 @@ export default function BudgetsScreen() {
 
   const categories = useStore((s) => s.categories);
   const budgets = useStore((s) => s.budgets);
+  const expenses = useStore((s) => s.expenses);
+  const spentByCat = useMemo(() => monthSpendByCategory(expenses), [expenses]);
 
   const overall = budgets.find((b) => b.type === 'overall') ?? null;
 
@@ -86,6 +89,8 @@ export default function BudgetsScreen() {
             const b = budgets.find(
               (bd) => bd.type === 'category' && bd.categoryId === c.id,
             );
+            const spent = spentByCat.get(c.id) ?? 0;
+            const over = !!b && spent > b.amount;
             return (
               <Pressable
                 key={c.id}
@@ -103,7 +108,29 @@ export default function BudgetsScreen() {
                     color={categoryColor(c)}
                     size={28}
                   />
-                  <Text style={styles.label}>{c.name}</Text>
+                  <View style={styles.rowMain}>
+                    <Text style={styles.label}>{c.name}</Text>
+                    {b ? (
+                      <>
+                        <Text style={[styles.spent, over && styles.spentOver]}>
+                          {formatINR(spent)} of {formatINR(b.amount)} this month
+                        </Text>
+                        <View style={styles.bar}>
+                          <View
+                            style={[
+                              styles.barFill,
+                              {
+                                width: `${Math.min(100, (spent / b.amount) * 100)}%`,
+                                backgroundColor: over
+                                  ? palette.negative
+                                  : palette.positive,
+                              },
+                            ]}
+                          />
+                        </View>
+                      </>
+                    ) : null}
+                  </View>
                 </View>
                 <View style={styles.rowRight}>
                   <Text style={[styles.amount, !b && styles.amountEmpty]}>
@@ -224,6 +251,25 @@ function makeStyles(palette: Palette) {
       fontSize: 14,
       color: palette.ink,
       fontVariant: ['tabular-nums'],
+    },
+    spent: {
+      fontFamily: 'Inter_400Regular',
+      fontSize: 12,
+      color: palette.inkMuted,
+    },
+    spentOver: {
+      color: palette.negative,
+    },
+    bar: {
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: palette.surfaceAlt,
+      overflow: 'hidden',
+      marginTop: 2,
+    },
+    barFill: {
+      height: 4,
+      borderRadius: 2,
     },
     amountEmpty: {
       color: palette.inkSoft,

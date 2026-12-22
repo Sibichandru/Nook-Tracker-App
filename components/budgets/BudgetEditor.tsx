@@ -17,7 +17,6 @@ import {
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { sanitizeAmountText } from '@/lib/domain/currency';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
@@ -32,13 +31,6 @@ export type BudgetEditorRef = {
   open: (target: BudgetTarget, existing: Budget | null) => void;
   close: () => void;
 };
-
-const THRESHOLD_OPTIONS = [
-  { value: '0.5', label: '50%' },
-  { value: '0.7', label: '70%' },
-  { value: '0.8', label: '80%' },
-  { value: '0.9', label: '90%' },
-];
 
 export const BudgetEditor = forwardRef<BudgetEditorRef>(
   function BudgetEditor(_props, ref) {
@@ -57,7 +49,6 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
     });
     const [existing, setExisting] = useState<Budget | null>(null);
     const [amountText, setAmountText] = useState('');
-    const [threshold, setThreshold] = useState('0.8');
 
     useImperativeHandle(
       ref,
@@ -66,7 +57,6 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
           setTarget(t);
           setExisting(e);
           setAmountText(e?.amount ? String(e.amount) : '');
-          setThreshold(e?.warnThreshold ? String(e.warnThreshold) : '0.8');
           sheetRef.current?.present();
         },
         close: () => sheetRef.current?.dismiss(),
@@ -76,20 +66,25 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
 
     const [busy, run] = useBusy();
 
+    const amount = parseFloat(amountText.replace(/[^0-9.]/g, ''));
+    const amountProblem =
+      !amountText.trim() || isNaN(amount) || amount <= 0
+        ? 'Enter an amount above 0.'
+        : null;
+
     const handleSave = async () => {
-      const amount = parseFloat(amountText.replace(/[^0-9.]/g, ''));
-      if (isNaN(amount) || amount <= 0) return;
-      const warnThreshold = parseFloat(threshold);
+      if (amountProblem) return;
 
       if (existing) {
-        await updateBudget(existing.id, { amount, warnThreshold });
+        await updateBudget(existing.id, { amount });
       } else {
         await addBudget({
           type: target.type,
           categoryId: target.categoryId,
           amount,
           periodType: 'monthly',
-          warnThreshold,
+          // stored but no longer editable; nothing reads it yet
+          warnThreshold: 0.8,
         });
       }
       Haptics.notificationAsync(
@@ -151,14 +146,9 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
             />
           </View>
 
-          <View style={styles.field}>
-            <Text style={styles.label}>WARN AT</Text>
-            <SegmentedControl
-              options={THRESHOLD_OPTIONS}
-              value={threshold}
-              onChange={setThreshold}
-            />
-          </View>
+          {amountProblem ? (
+            <Text style={styles.hint}>{amountProblem}</Text>
+          ) : null}
 
           <View style={styles.footer}>
             {existing ? (
@@ -177,7 +167,7 @@ export const BudgetEditor = forwardRef<BudgetEditorRef>(
               onPress={() => void run(handleSave)}
               loading={busy}
               fullWidth
-              disabled={!amountText.trim()}
+              disabled={!!amountProblem}
             />
           </View>
         </BottomSheetView>
@@ -221,6 +211,12 @@ function makeStyles(palette: Palette) {
       fontFamily: 'DMSerifDisplay_400Regular',
       fontSize: 24,
       color: palette.ink,
+    },
+    hint: {
+      fontFamily: 'Inter_400Regular',
+      fontSize: 12,
+      color: palette.inkMuted,
+      paddingHorizontal: 4,
     },
     footer: {
       gap: 8,

@@ -34,6 +34,35 @@ export function fmtDay(iso: string, today: Date = new Date()): string {
   return DAY.format(d);
 }
 
+const TIME = new Intl.DateTimeFormat('en-IN', {
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+
+const DATE = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
+/**
+ * `HH:MM` → "2:05 pm". Returns '' for "00:00": recurring and imported rows
+ * have no real time and are stored as "00:00", so that value means "unknown".
+ * (A genuine midnight transaction is hidden too — accepted trade-off.)
+ */
+export function fmtTime(hhmm: string): string {
+  if (!hhmm || hhmm === '00:00') return '';
+  const [h, m] = hhmm.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return '';
+  return TIME.format(new Date(2000, 0, 1, h, m));
+}
+
+/** `YYYY-MM-DD` → "22 Dec 2026" (en-IN). */
+export function fmtDate(iso: string): string {
+  return DATE.format(parseISODate(iso));
+}
+
 /**
  * Group items by `date` field preserving insertion order. Assumes items are
  * already sorted (newest-first is typical for transactions).

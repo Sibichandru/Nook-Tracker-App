@@ -17,6 +17,7 @@ import {
   categoryIcon,
 } from '@/components/ui/categoryVisuals';
 import { formatINR } from '@/lib/domain/currency';
+import { fmtDate } from '@/lib/domain/dates';
 import { describeFrequency, resumeCursor } from '@/lib/domain/recurring';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
@@ -126,10 +127,10 @@ export default function RecurringScreen() {
                     </Text>
                     {r.lastGenerated ? (
                       <Text style={styles.lastGen}>
-                        Last generated {r.lastGenerated}
+                        Last generated {fmtDate(r.lastGenerated)}
                       </Text>
                     ) : (
-                      <Text style={styles.lastGen}>Not run yet</Text>
+                      <Text style={styles.lastGen}>Not generated yet</Text>
                     )}
                   </View>
                   <Toggle

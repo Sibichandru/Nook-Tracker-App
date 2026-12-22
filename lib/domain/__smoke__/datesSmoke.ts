@@ -10,7 +10,8 @@
 import { strict as assert } from 'node:assert';
 
 import { dailyTotals, monthlyTotalsAsDaily } from '../charts.ts';
-import { fmtDay, parseISODate, toISODate } from '../dates.ts';
+import { fmtDate, fmtDay, fmtTime, parseISODate, toISODate } from '../dates.ts';
+import { avgDayCount, monthSpendByCategory } from '../spend.ts';
 import { previousRange, rangeFor } from '../periods.ts';
 import { emptyDraft } from '../transactionDraft.ts';
 import type { Expense } from '../../types.ts';
@@ -62,6 +63,63 @@ check('dailyTotals keys are local days', () => {
 check('monthlyTotalsAsDaily buckets by local month', () => {
   const e = { date: '2026-12-01', amount: 50, type: 'expense' } as Expense;
   assert.deepEqual(monthlyTotalsAsDaily([e], 1, ref), [{ date: '2026-12-01', amount: 50 }]);
+});
+
+check('fmtTime: 12-hour, empty for 00:00', () => {
+  assert.equal(fmtTime('14:05'), '2:05 pm');
+  assert.equal(fmtTime('09:30'), '9:30 am');
+  assert.equal(fmtTime('00:00'), '');
+  assert.equal(fmtTime(''), '');
+});
+
+check('fmtDate: day month year', () => {
+  assert.equal(fmtDate('2026-12-22'), '22 Dec 2026');
+  assert.equal(fmtDate('2026-01-01'), '1 Jan 2026');
+});
+
+const spendRow = (over: Partial<Expense>): Expense =>
+  ({
+    id: 'x',
+    amount: 100,
+    type: 'expense',
+    categoryId: 'food',
+    date: '2026-12-10',
+    status: 'confirmed',
+    ...over,
+  }) as Expense;
+
+check('monthSpendByCategory: month edges, income and unconfirmed excluded', () => {
+  const m = monthSpendByCategory(
+    [
+      spendRow({ date: '2026-12-01', amount: 10 }),
+      spendRow({ date: '2026-12-31', amount: 20 }),
+      spendRow({ date: '2026-11-30', amount: 999 }),
+      spendRow({ date: '2027-01-01', amount: 999 }),
+      spendRow({ type: 'income', amount: 500 }),
+      spendRow({ status: 'pending', amount: 700 }),
+      spendRow({ status: 'rejected', amount: 800 }),
+      spendRow({ categoryId: 'rent', amount: 5 }),
+    ],
+    ref,
+  );
+  assert.equal(m.get('food'), 30);
+  assert.equal(m.get('rent'), 5);
+  assert.equal(m.get('travel') ?? 0, 0);
+});
+
+check('avgDayCount: limited by earliest confirmed expense, min 1', () => {
+  const today = new Date(2026, 11, 22, 10, 0);
+  const at = (date: string, over: Partial<Expense> = {}) => spendRow({ date, ...over });
+  assert.equal(avgDayCount(365, [at('2026-12-22')], today), 1);
+  assert.equal(avgDayCount(365, [at('2026-12-20')], today), 3);
+  assert.equal(avgDayCount(30, [at('2025-01-01')], today), 30);
+  assert.equal(avgDayCount(30, [], today), 30);
+  // pending/income rows do not count as "has data"
+  assert.equal(
+    avgDayCount(30, [at('2026-12-01', { status: 'pending' }), at('2026-12-21')], today),
+    2,
+  );
+  assert.equal(avgDayCount(30, [at('2026-12-30')], today), 1);
 });
 
 let failed = 0;
