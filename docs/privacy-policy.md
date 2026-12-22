@@ -2,7 +2,7 @@
 
 Effective date: 2026-12-22
 
-Tuckaway is an expense tracker that keeps your data on your phone. This policy explains what the app does with your information.
+Tuckaway is an expense tracker made by Quiet Shelf ("the developer"). It keeps your data on your phone. This policy explains what the app does with your information.
 
 ## The short version
 

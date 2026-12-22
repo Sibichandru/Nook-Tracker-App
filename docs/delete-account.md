@@ -1,6 +1,6 @@
 # Tuckaway — Delete your account
 
-Tuckaway is an expense tracker app published on Google Play by the developer of this repository. Signing in with Google is optional. This page explains how to delete the account if you created one.
+Tuckaway is an expense tracker app published on Google Play by Quiet Shelf ("the developer"). Signing in with Google is optional. This page explains how to delete the account if you created one.
 
 ## Option 1: in the app
 

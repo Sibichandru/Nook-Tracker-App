@@ -5,7 +5,7 @@ For the developer. Not for end users. Items marked **unverified** could not be c
 ## What you need to do in Firebase
 
 1. Open the same Firebase project as before. Go to Project settings → Your apps → Add app → Android.
-2. Enter package name `com.sibichandru.tuckaway`. Register the app.
+2. Enter package name `com.quietshelf.tuckaway`. Register the app.
 3. Add the SHA-1 and SHA-256 fingerprints of the EAS upload keystore. Run `eas credentials -p android`, choose the build profile, and read the fingerprints listed (**unverified**; fallback: `keytool -list -v -keystore <file>`).
 4. After you create the app in Play Console and upload the first bundle, open Play Console → App integrity → Play app signing. Copy the SHA-1 and SHA-256 of the **App signing key**. Whether this is visible before the first upload is **unverified**.
 5. Come back to Firebase → Project settings → your Android app → Add fingerprint, and add the Play app signing fingerprints. If you skip this, sign-in fails for testers with `DEVELOPER_ERROR` (code 10).

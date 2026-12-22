@@ -25,7 +25,7 @@
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
-      "package": "com.sibichandru.tuckaway"
+      "package": "com.quietshelf.tuckaway"
     },
     "web": {
       "output": "static",
