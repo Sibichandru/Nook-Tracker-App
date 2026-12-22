@@ -1,10 +1,21 @@
-import { Redirect, Stack } from 'expo-router';
+import { Redirect, router, Stack } from 'expo-router';
+import { useEffect } from 'react';
 
 import { useAuth } from '@/lib/auth-context';
 import { FLAGS } from '@/lib/featureFlags';
 
 export default function AuthLayout() {
   const { user, initializing } = useAuth();
+
+  const signedIn = !!user;
+
+  // Signed in: pop back to where login was opened from (Settings) so no second
+  // dashboard is stacked; with no history (right after onboarding) replace.
+  useEffect(() => {
+    if (!FLAGS.enableSignIn || initializing || !signedIn) return;
+    if (router.canGoBack()) router.back();
+    else router.replace('/dashboard');
+  }, [initializing, signedIn]);
 
   // Sign-in is off for this release: the login route is unreachable.
   if (!FLAGS.enableSignIn) return <Redirect href="/dashboard" />;
@@ -14,7 +25,7 @@ export default function AuthLayout() {
   if (initializing) return null;
 
   // Already signed in → bounce out of the auth flow.
-  if (user) return <Redirect href="/dashboard" />;
+  if (signedIn) return null;
 
   return <Stack screenOptions={{ headerShown: false }} />;
 }

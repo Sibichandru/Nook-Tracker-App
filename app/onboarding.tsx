@@ -21,19 +21,19 @@ type Slide = {
 
 const SLIDES: Slide[] = [
   {
-    icon: 'salary',
-    headline: 'Track every rupee',
-    body: 'Log expenses in seconds. Categories, tags, payment methods — captured the moment you spend.',
+    icon: 'note',
+    headline: 'Add transactions in seconds',
+    body: 'Enter an amount and pick a category. Set a monthly budget to see how much is left.',
   },
   {
-    icon: 'trend',
-    headline: 'Build budgets',
-    body: "Set a monthly budget and see how much of it you've used.",
+    icon: 'bell',
+    headline: 'Capture finds payments',
+    body: 'Capture can read bank and UPI notifications and list the payments for you to review. It is off until you turn it on in Settings, under Capture.',
   },
   {
     icon: 'wallet',
-    headline: 'Your data, your device',
-    body: 'Local-first by design. Your expenses stay on this phone.',
+    headline: 'Your data stays on this phone',
+    body: 'Signing in is optional. Your transactions stay on this phone either way.',
   },
 ];
 
@@ -42,22 +42,25 @@ export default function OnboardingScreen() {
   const styles = makeStyles(palette);
   const updateSettings = useStore((s) => s.updateSettings);
   const [step, setStep] = useState(0);
+  const [error, setError] = useState<string | null>(null);
 
-  const finish = async () => {
-    await updateSettings({ onboarded: true });
-    // Offer the optional Google sign-in once, right after onboarding.
-    router.replace(FLAGS.enableSignIn ? '/login' : '/');
+  const finish = () => {
+    setError(null);
+    updateSettings({ onboarded: true })
+      // Offer the optional Google sign-in once, right after onboarding.
+      .then(() => router.replace(FLAGS.enableSignIn ? '/login' : '/'))
+      .catch(() => setError("Couldn't save that. Please try again."));
   };
 
   const handleNext = () => {
     if (step < SLIDES.length - 1) {
       setStep(step + 1);
     } else {
-      void finish();
+      finish();
     }
   };
 
-  const handleSkip = () => void finish();
+  const handleSkip = () => finish();
 
   const slide = SLIDES[step];
   const isLast = step === SLIDES.length - 1;
@@ -72,7 +75,7 @@ export default function OnboardingScreen() {
           accessibilityLabel="Skip onboarding"
           hitSlop={12}
           onPress={handleSkip}
-          style={({ pressed }) => pressed && styles.pressed}
+          style={({ pressed }) => [styles.skipTarget, pressed && styles.pressed]}
         >
           <Text style={styles.skip}>Skip</Text>
         </Pressable>
@@ -96,6 +99,7 @@ export default function OnboardingScreen() {
       </View>
 
       <View style={styles.footer}>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
         <Button
           label={isLast ? 'Get started' : 'Next'}
           variant="primary"
@@ -107,6 +111,7 @@ export default function OnboardingScreen() {
           accessibilityRole="link"
           accessibilityLabel="Privacy Policy"
           hitSlop={12}
+          style={styles.policyTarget}
           onPress={() => Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
         >
           <Text style={styles.policyLink}>Privacy Policy</Text>
@@ -131,7 +136,24 @@ function makeStyles(palette: Palette) {
       paddingBottom: 8,
     },
     topPlaceholder: {
-      width: 50,
+      minWidth: 48,
+    },
+    skipTarget: {
+      minWidth: 48,
+      minHeight: 48,
+      alignItems: 'flex-end',
+      justifyContent: 'center',
+    },
+    error: {
+      fontFamily: 'Inter_400Regular',
+      fontSize: 13,
+      color: palette.negative,
+      textAlign: 'center',
+      marginBottom: 8,
+    },
+    policyTarget: {
+      minHeight: 48,
+      justifyContent: 'center',
     },
     policyLink: {
       fontFamily: 'Inter_500Medium',
@@ -139,13 +161,11 @@ function makeStyles(palette: Palette) {
       textAlign: 'center',
       textDecorationLine: 'underline',
       color: palette.inkMuted,
-      marginTop: 16,
     },
     skip: {
       fontFamily: 'Inter_500Medium',
       fontSize: 14,
       color: palette.inkMuted,
-      width: 50,
       textAlign: 'right',
     },
     pressed: {

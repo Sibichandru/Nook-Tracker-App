@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -35,7 +34,7 @@ export default function LoginScreen() {
       const user = await signInWithGoogle();
       // null = user cancelled the picker — stay on login.
       // On success, onAuthStateChanged fires → AuthLayout sees `user` →
-      // redirects to /dashboard automatically. No manual navigation here.
+      // returns to where login was opened from. No manual navigation here.
       if (!user) return;
     } catch (e: unknown) {
       setError(authErrorMessage(e));
@@ -50,8 +49,6 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar style={effectiveScheme === 'dark' ? 'light' : 'dark'} />
-
       <View style={styles.content}>
         <View style={styles.brandRow}>
           <View style={styles.brandIcon}>
