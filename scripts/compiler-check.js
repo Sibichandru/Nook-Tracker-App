@@ -21,6 +21,11 @@ for (const rel of files) {
       [compiler, { target: '19', panicThreshold: 'none', logger }],
     ],
   });
+  // No success event at all means the check saw nothing (plugin API changed?): fail.
+  if (!events.some((ev) => ev.kind === 'CompileSuccess')) {
+    console.error(`NOT CHECKED ${rel}: the compiler reported no compiled component`);
+    bad++;
+  }
   for (const ev of events) {
     if (ev.kind === 'CompileSuccess') continue;
     const d = ev.detail || {};

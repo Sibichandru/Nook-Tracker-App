@@ -17,12 +17,11 @@ export function useBusy(): [
     if (inFlight.current) return Promise.resolve();
     inFlight.current = true;
     setBusy(true);
-    return fn()
-      .catch((e) => {
-        Alert.alert(
-          'Something went wrong',
-          e instanceof Error ? e.message : 'Unknown error',
-        );
+    // The Promise wrapper turns a synchronous throw from fn into a rejection,
+    // so busy can never get stuck on.
+    return new Promise<void>((resolve) => resolve(fn()))
+      .catch(() => {
+        Alert.alert('Something went wrong', 'Please try again.');
       })
       .finally(() => {
         inFlight.current = false;
