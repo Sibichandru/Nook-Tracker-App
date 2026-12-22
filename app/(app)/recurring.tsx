@@ -1,6 +1,5 @@
-import { router } from 'expo-router';
 import { useRef } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -10,12 +9,14 @@ import {
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { IconCircle } from '@/components/ui/IconCircle';
-import { PIcon } from '@/components/ui/PIcon';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { Toggle } from '@/components/ui/Toggle';
 import {
   categoryColor,
   categoryIcon,
 } from '@/components/ui/categoryVisuals';
+import { THEME } from '@/constants/theme';
 import { formatINR } from '@/lib/domain/currency';
 import { fmtDate } from '@/lib/domain/dates';
 import { describeFrequency, resumeCursor } from '@/lib/domain/recurring';
@@ -65,40 +66,18 @@ export default function RecurringScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => router.back()}
-          hitSlop={8}
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          <PIcon name="back" size={22} color={palette.ink} strokeWidth={2} />
-        </Pressable>
-        <Text style={styles.title}>Recurring</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader title="Recurring" />
 
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
       >
         {recurring.length === 0 ? (
-          <View style={styles.empty}>
-            <View style={styles.emptyIcon}>
-              <PIcon
-                name="repeat"
-                size={32}
-                color={palette.inkSoft}
-                strokeWidth={2}
-              />
-            </View>
-            <Text style={styles.emptyTitle}>No recurring expenses yet</Text>
-            <Text style={styles.emptyHint}>
-              Rent, subscriptions, EMIs — set them once and they’ll log
-              themselves.
-            </Text>
-          </View>
+          <EmptyState
+            icon="repeat"
+            title="No recurring expenses yet"
+            hint="Rent, subscriptions, EMIs — set them once and they’ll log themselves."
+          />
         ) : (
           recurring.map((r) => {
             const cat = categories.find((c) => c.id === r.categoryId);
@@ -106,7 +85,7 @@ export default function RecurringScreen() {
               <Card
                 key={r.id}
                 padding={14}
-                radius={14}
+                radius={THEME.radius.lg}
                 elevation="sm"
                 style={styles.card}
               >
@@ -140,14 +119,12 @@ export default function RecurringScreen() {
                   />
                 </View>
                 <View style={styles.rowFooter}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Delete"
+                  <Button
+                    label="Delete"
+                    variant="danger"
+                    size="sm"
                     onPress={() => handleDelete(r.id, r.merchant)}
-                    hitSlop={6}
-                  >
-                    <Text style={styles.deleteLink}>Delete</Text>
-                  </Pressable>
+                  />
                 </View>
               </Card>
             );
@@ -173,59 +150,13 @@ function makeStyles(palette: Palette) {
       flex: 1,
       backgroundColor: palette.bg,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 18,
-      paddingTop: 12,
-      paddingBottom: 12,
-    },
-    headerSpacer: {
-      width: 22,
-    },
-    title: {
-      fontFamily: 'DMSerifDisplay_400Regular',
-      fontSize: 22,
-      color: palette.ink,
-      letterSpacing: -0.4,
-    },
-    pressed: {
-      opacity: 0.7,
-    },
     scroll: {
       flex: 1,
     },
     scrollContent: {
-      padding: 16,
-      gap: 12,
+      padding: THEME.space.lg,
+      gap: THEME.space.lg,
       paddingBottom: 60,
-    },
-    empty: {
-      alignItems: 'center',
-      gap: 8,
-      paddingVertical: 40,
-    },
-    emptyIcon: {
-      width: 64,
-      height: 64,
-      borderRadius: 999,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: palette.surfaceAlt,
-      marginBottom: 4,
-    },
-    emptyTitle: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 15,
-      color: palette.ink,
-    },
-    emptyHint: {
-      fontFamily: 'Inter_400Regular',
-      fontSize: 13,
-      color: palette.inkMuted,
-      textAlign: 'center',
-      paddingHorizontal: 32,
     },
     card: {
       gap: 10,
@@ -264,11 +195,6 @@ function makeStyles(palette: Palette) {
     rowFooter: {
       flexDirection: 'row',
       justifyContent: 'flex-end',
-    },
-    deleteLink: {
-      fontFamily: 'Inter_500Medium',
-      fontSize: 12,
-      color: palette.negative,
     },
   });
 }

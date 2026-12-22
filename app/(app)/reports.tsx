@@ -1,6 +1,5 @@
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DonutChart } from '@/components/dashboard/charts/DonutChart';
@@ -8,11 +7,14 @@ import { LineChart } from '@/components/dashboard/charts/LineChart';
 import { RangePicker, RANGE_DAYS, type RangeKey } from '@/components/reports/RangePicker';
 import { Card } from '@/components/ui/Card';
 import { IconCircle } from '@/components/ui/IconCircle';
-import { PIcon } from '@/components/ui/PIcon';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import {
   categoryColor,
   categoryIcon,
 } from '@/components/ui/categoryVisuals';
+import { THEME } from '@/constants/theme';
 import {
   monthlyTotalsAsDaily,
   topCategoryBuckets,
@@ -82,19 +84,7 @@ export default function ReportsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => router.back()}
-          hitSlop={8}
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          <PIcon name="back" size={22} color={palette.ink} strokeWidth={2} />
-        </Pressable>
-        <Text style={styles.title}>Reports</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader title="Reports" />
 
       <ScrollView
         style={styles.scroll}
@@ -102,7 +92,7 @@ export default function ReportsScreen() {
       >
         <RangePicker value={range} onChange={setRange} />
 
-        <Card padding={20} radius={20} elevation="sm">
+        <Card padding={20} radius={THEME.radius.lg} elevation="sm">
           <View style={styles.summaryRow}>
             <View style={styles.summaryItem}>
               <Text style={styles.summaryLabel}>Total</Text>
@@ -118,23 +108,19 @@ export default function ReportsScreen() {
           </View>
         </Card>
 
-        <Section title="By category" palette={palette}>
-          <Card padding={16} radius={16} elevation="sm">
+        <Section title="By category">
+          <Card padding={16} radius={THEME.radius.lg} elevation="sm">
             {buckets.length > 0 ? (
               <DonutChart buckets={buckets.slice(0, 6)} total={total} />
             ) : (
-              <View style={styles.empty}>
-                <Text style={styles.emptyText}>
-                  No expenses in this range yet.
-                </Text>
-              </View>
+              <EmptyState icon="trend" title="No expenses in this range yet" />
             )}
           </Card>
         </Section>
 
         {buckets.length > 0 ? (
-          <Section title="Breakdown" palette={palette}>
-            <Card padding={4} radius={14} elevation="sm">
+          <Section title="Breakdown">
+            <Card padding={4} radius={THEME.radius.lg} elevation="sm">
               {buckets.map((b, i) => {
                 const cat = categoriesById.get(b.categoryId);
                 const percentage = total > 0 ? (b.amount / total) * 100 : 0;
@@ -171,8 +157,8 @@ export default function ReportsScreen() {
           </Section>
         ) : null}
 
-        <Section title="Last 6 months" palette={palette}>
-          <Card padding={16} radius={16} elevation="sm">
+        <Section title="Last 6 months">
+          <Card padding={16} radius={THEME.radius.lg} elevation="sm">
             <LineChart data={monthlyData} height={120} />
           </Card>
         </Section>
@@ -184,26 +170,13 @@ export default function ReportsScreen() {
 function Section({
   title,
   children,
-  palette,
 }: {
   title: string;
   children: React.ReactNode;
-  palette: Palette;
 }) {
   return (
-    <View style={{ gap: 8 }}>
-      <Text
-        style={{
-          fontFamily: 'Inter_600SemiBold',
-          fontSize: 12,
-          letterSpacing: 0.4,
-          color: palette.inkMuted,
-          textTransform: 'uppercase',
-          paddingHorizontal: 4,
-        }}
-      >
-        {title}
-      </Text>
+    <View style={{ gap: THEME.space.sm }}>
+      <SectionTitle>{title}</SectionTitle>
       {children}
     </View>
   );
@@ -215,32 +188,12 @@ function makeStyles(palette: Palette) {
       flex: 1,
       backgroundColor: palette.bg,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 18,
-      paddingTop: 12,
-      paddingBottom: 12,
-    },
-    headerSpacer: {
-      width: 22,
-    },
-    title: {
-      fontFamily: 'DMSerifDisplay_400Regular',
-      fontSize: 22,
-      color: palette.ink,
-      letterSpacing: -0.4,
-    },
-    pressed: {
-      opacity: 0.7,
-    },
     scroll: {
       flex: 1,
     },
     scrollContent: {
-      padding: 16,
-      gap: 16,
+      padding: THEME.space.lg,
+      gap: THEME.space.lg,
       paddingBottom: 60,
     },
     summaryRow: {
@@ -307,16 +260,6 @@ function makeStyles(palette: Palette) {
       fontSize: 14,
       color: palette.ink,
       fontVariant: ['tabular-nums'],
-    },
-    empty: {
-      height: 140,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    emptyText: {
-      fontFamily: 'Inter_500Medium',
-      fontSize: 13,
-      color: palette.inkSoft,
     },
   });
 }

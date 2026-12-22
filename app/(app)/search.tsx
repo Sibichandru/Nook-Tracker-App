@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,7 +18,10 @@ import {
 import { DateGroupHeader } from '@/components/dashboard/DateGroupHeader';
 import { TxnRow } from '@/components/dashboard/TxnRow';
 import { Card } from '@/components/ui/Card';
-import { PIcon, type PIconName } from '@/components/ui/PIcon';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { PIcon } from '@/components/ui/PIcon';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { THEME } from '@/constants/theme';
 import { ExpensesRepo } from '@/lib/db/repositories';
 import { groupByDate } from '@/lib/domain/dates';
 import { useStore } from '@/lib/store';
@@ -133,16 +135,7 @@ export default function SearchScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => router.back()}
-          hitSlop={8}
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          <PIcon name="back" size={22} color={palette.ink} strokeWidth={2} />
-        </Pressable>
+      <ScreenHeader>
         <View style={styles.searchBox}>
           <PIcon
             name="search"
@@ -177,7 +170,7 @@ export default function SearchScreen() {
             </Pressable>
           ) : null}
         </View>
-      </View>
+      </ScreenHeader>
 
       <ScrollView
         style={styles.scroll}
@@ -189,31 +182,19 @@ export default function SearchScreen() {
             icon="search"
             title="Search your transactions"
             hint="Type a merchant or note to find matching transactions."
-            palette={palette}
           />
         ) : error ? (
-          <View>
-            <EmptyState
-              icon="close"
-              title="Search failed"
-              hint="Please try again."
-              palette={palette}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Try again"
-              onPress={() => setRetry((n) => n + 1)}
-              style={styles.retryBtn}
-            >
-              <Text style={styles.retryText}>Try again</Text>
-            </Pressable>
-          </View>
-        ) : noResults ? (
           <EmptyState
             icon="close"
+            title="Search failed"
+            hint="Please try again."
+            action={{ label: 'Try again', onPress: () => setRetry((n) => n + 1) }}
+          />
+        ) : noResults ? (
+          <EmptyState
+            icon="search"
             title="No matches"
             hint={`Nothing found for “${trimmed}”.`}
-            palette={palette}
           />
         ) : (
           <View style={styles.resultsWrap}>
@@ -231,7 +212,7 @@ export default function SearchScreen() {
                 <Card
                   key={date}
                   padding={0}
-                  radius={16}
+                  radius={THEME.radius.lg}
                   elevation="sm"
                   style={styles.groupCard}
                 >
@@ -269,83 +250,21 @@ export default function SearchScreen() {
   );
 }
 
-function EmptyState({
-  icon,
-  title,
-  hint,
-  palette,
-}: {
-  icon: PIconName;
-  title: string;
-  hint: string;
-  palette: Palette;
-}) {
-  return (
-    <View style={emptyStyles(palette).wrap}>
-      <View style={emptyStyles(palette).iconCircle}>
-        <PIcon name={icon} size={28} color={palette.inkSoft} strokeWidth={2} />
-      </View>
-      <Text style={emptyStyles(palette).title}>{title}</Text>
-      <Text style={emptyStyles(palette).hint}>{hint}</Text>
-    </View>
-  );
-}
-
-const emptyStyles = (palette: Palette) =>
-  StyleSheet.create({
-    wrap: {
-      alignItems: 'center',
-      gap: 8,
-      paddingVertical: 64,
-    },
-    iconCircle: {
-      width: 64,
-      height: 64,
-      borderRadius: 999,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: palette.surfaceAlt,
-      marginBottom: 4,
-    },
-    title: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 15,
-      color: palette.ink,
-    },
-    hint: {
-      fontFamily: 'Inter_400Regular',
-      fontSize: 13,
-      color: palette.inkMuted,
-      textAlign: 'center',
-      paddingHorizontal: 32,
-    },
-  });
-
 function makeStyles(palette: Palette) {
   return StyleSheet.create({
     safe: {
       flex: 1,
       backgroundColor: palette.bg,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      paddingHorizontal: 16,
-      paddingTop: 12,
-      paddingBottom: 10,
-    },
-    pressed: {
-      opacity: 0.7,
-    },
     searchBox: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
-      paddingHorizontal: 12,
+      gap: THEME.space.sm,
+      marginRight: THEME.space.sm,
+      paddingHorizontal: THEME.space.md,
       paddingVertical: 10,
-      borderRadius: 14,
+      borderRadius: THEME.radius.lg,
       backgroundColor: palette.surfaceAlt,
       borderWidth: 1,
       borderColor: palette.border,
@@ -356,19 +275,6 @@ function makeStyles(palette: Palette) {
       margin: -14,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-    retryBtn: {
-      minHeight: 48,
-      minWidth: 48,
-      alignSelf: 'center',
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 16,
-    },
-    retryText: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 14,
-      color: palette.ink,
     },
     input: {
       flex: 1,
@@ -381,9 +287,9 @@ function makeStyles(palette: Palette) {
       flex: 1,
     },
     scrollContent: {
-      padding: 16,
+      padding: THEME.space.lg,
       paddingBottom: 80,
-      gap: 14,
+      gap: THEME.space.lg,
     },
     resultsWrap: {
       gap: 12,
