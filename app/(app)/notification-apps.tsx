@@ -13,7 +13,7 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useCallback, useEffect, useState } from 'react';
@@ -37,7 +37,9 @@ import {
 
 import { NOTIFICATION_SETUP_DISMISS_KEY } from '@/components/dashboard/NotificationAccessSetup';
 import { Button } from '@/components/ui/Button';
-import { PIcon } from '@/components/ui/PIcon';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
+import { THEME } from '@/constants/theme';
 import {
   ALLOWED_PACKAGES,
   isAllowedPackage,
@@ -216,19 +218,7 @@ export default function NotificationAppsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => router.back()}
-          hitSlop={8}
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          <PIcon name="back" size={22} color={palette.ink} strokeWidth={2} />
-        </Pressable>
-        <Text style={styles.title}>Capture</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader title="Capture" />
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <View style={[styles.statusBox, { borderColor: healthColor }]}>
@@ -282,7 +272,7 @@ export default function NotificationAppsScreen() {
 
         {message ? <Text style={styles.message}>{message}</Text> : null}
 
-        <Text style={styles.sectionLabel}>Other apps — tap to add</Text>
+        <SectionTitle>Other apps — tap to add</SectionTitle>
         {addable.length > 0 ? (
           <View style={styles.list}>
             {addable.map((pkg) => (
@@ -307,7 +297,7 @@ export default function NotificationAppsScreen() {
 
         {userPackages.length > 0 ? (
           <>
-            <Text style={styles.sectionLabel}>Apps you added</Text>
+            <SectionTitle>Apps you added</SectionTitle>
             <View style={styles.list}>
               {userPackages.map((pkg) => (
                 <Row
@@ -324,7 +314,7 @@ export default function NotificationAppsScreen() {
           </>
         ) : null}
 
-        <Text style={styles.sectionLabel}>Supported apps</Text>
+        <SectionTitle>Supported apps</SectionTitle>
         <Text style={styles.hint}>
           {BUILT_IN_NAMES}. SMS is a separate switch in Settings.
         </Text>
@@ -381,22 +371,8 @@ function Row({
 function makeStyles(palette: Palette) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: palette.bg },
-    pressed: { opacity: 0.6 },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 20,
-      paddingVertical: 12,
-    },
-    title: {
-      fontFamily: 'DMSerifDisplay_400Regular',
-      fontSize: 20,
-      color: palette.ink,
-    },
-    headerSpacer: { width: 22 },
     scroll: { flex: 1 },
-    content: { padding: 20, gap: 12, paddingBottom: 40 },
+    content: { padding: THEME.space.lg, gap: 18, paddingBottom: 60 },
     statusBox: {
       padding: 14,
       borderRadius: 12,
@@ -412,14 +388,6 @@ function makeStyles(palette: Palette) {
       fontFamily: 'Inter_500Medium',
       fontSize: 12,
       color: palette.inkMuted,
-    },
-    sectionLabel: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 12,
-      color: palette.inkMuted,
-      letterSpacing: 0.4,
-      textTransform: 'uppercase',
-      marginTop: 8,
     },
     hint: {
       fontFamily: 'Inter_400Regular',
@@ -437,8 +405,9 @@ function makeStyles(palette: Palette) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingVertical: 12,
-      paddingHorizontal: 12,
+      minHeight: 48,
+      paddingVertical: THEME.space.sm,
+      paddingHorizontal: THEME.space.md,
       backgroundColor: palette.surfaceAlt,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: palette.border,
@@ -446,10 +415,10 @@ function makeStyles(palette: Palette) {
     },
     rowName: {
       fontFamily: 'Inter_400Regular',
-      fontSize: 12,
+      fontSize: 13,
       color: palette.ink,
       flex: 1,
     },
-    rowAction: { fontFamily: 'Inter_600SemiBold', fontSize: 12 },
+    rowAction: { fontFamily: 'Inter_600SemiBold', fontSize: 13 },
   });
 }

@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ACCENTS } from '@/constants/theme';
-import { type AccentKey, type Palette, useTheme } from '@/lib/theme';
+import { type AccentKey, useTheme } from '@/lib/theme';
 
 type AccentSwatchRowProps = {
   value: AccentKey;
@@ -12,7 +12,6 @@ const ACCENT_KEYS: AccentKey[] = ['teal', 'indigo', 'coral', 'amber', 'plum'];
 
 export function AccentSwatchRow({ value, onChange }: AccentSwatchRowProps) {
   const { palette } = useTheme();
-  const styles = makeStyles(palette);
 
   return (
     <View style={styles.row}>
@@ -25,6 +24,7 @@ export function AccentSwatchRow({ value, onChange }: AccentSwatchRowProps) {
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             accessibilityLabel={accent.name}
+            hitSlop={8}
             onPress={() => onChange(key)}
             style={({ pressed }) => [
               styles.swatch,
@@ -41,21 +41,20 @@ export function AccentSwatchRow({ value, onChange }: AccentSwatchRowProps) {
   );
 }
 
-function makeStyles(_palette: Palette) {
-  return StyleSheet.create({
-    row: {
-      flexDirection: 'row',
-      gap: 12,
-      alignItems: 'center',
-    },
-    swatch: {
-      width: 32,
-      height: 32,
-      borderRadius: 999,
-      borderWidth: 2.5,
-    },
-    pressed: {
-      opacity: 0.7,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  // gap 16 + hitSlop 8 each side: 48 dp touch areas that don't overlap.
+  row: {
+    flexDirection: 'row',
+    gap: 16,
+    alignItems: 'center',
+  },
+  swatch: {
+    width: 32,
+    height: 32,
+    borderRadius: 999,
+    borderWidth: 2.5,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+});

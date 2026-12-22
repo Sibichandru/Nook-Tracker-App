@@ -25,6 +25,8 @@ import { CategoryManager } from '@/components/settings/CategoryManager';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { PIcon } from '@/components/ui/PIcon';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { SectionTitle } from '@/components/ui/SectionTitle';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Toggle } from '@/components/ui/Toggle';
 import { authErrorMessage, deleteAccount, signOutAll } from '@/lib/auth';
@@ -308,19 +310,7 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => router.back()}
-          hitSlop={8}
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          <PIcon name="back" size={22} color={palette.ink} strokeWidth={2} />
-        </Pressable>
-        <Text style={styles.title}>Settings</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader title="Settings" />
 
       <ScrollView
         style={styles.scroll}
@@ -356,7 +346,7 @@ export default function SettingsScreen() {
           </>
         ) : null}
 
-        <Section title="Appearance" palette={palette}>
+        <Section title="Appearance">
           <Row label="Theme" palette={palette}>
             <SegmentedControl
               options={[
@@ -383,7 +373,7 @@ export default function SettingsScreen() {
           </Row>
         </Section>
 
-        <Section title="Notifications" palette={palette}>
+        <Section title="Notifications">
           <View style={styles.toggleRow}>
             <View style={styles.toggleLabelWrap}>
               <Text style={styles.toggleLabel}>Capture from notifications</Text>
@@ -453,12 +443,12 @@ export default function SettingsScreen() {
           </View>
         </Section>
 
-        <Section title="Categories" palette={palette}>
+        <Section title="Categories">
           <CategoryManager />
         </Section>
 
         {FLAGS.enableExport ? (
-          <Section title="Data" palette={palette}>
+          <Section title="Data">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Export expenses to CSV"
@@ -501,7 +491,7 @@ export default function SettingsScreen() {
         ) : null}
 
         {FLAGS.enableBudgets || FLAGS.enableRecurring ? (
-          <Section title="Money" palette={palette}>
+          <Section title="Money">
             {FLAGS.enableBudgets ? (
               <Pressable
                 accessibilityRole="button"
@@ -538,7 +528,7 @@ export default function SettingsScreen() {
         ) : null}
 
         {FLAGS.enableDevRoutes ? (
-          <Section title="Developer" palette={palette}>
+          <Section title="Developer">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open notification capture inspector"
@@ -614,7 +604,7 @@ export default function SettingsScreen() {
           </Section>
         ) : null}
 
-        <Section title="About" palette={palette}>
+        <Section title="About">
           <Pressable
             accessibilityRole="link"
             accessibilityLabel="Privacy policy"
@@ -675,7 +665,7 @@ export default function SettingsScreen() {
             <Button
               label="Delete account"
               size="lg"
-              variant="secondary"
+              variant="danger"
               onPress={handleDeleteAccount}
               loading={deleting}
               fullWidth
@@ -691,29 +681,10 @@ export default function SettingsScreen() {
   );
 }
 
-function Section({
-  title,
-  children,
-  palette,
-}: {
-  title: string;
-  children: ReactNode;
-  palette: Palette;
-}) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={{ gap: 10 }}>
-      <Text
-        style={{
-          fontFamily: 'Inter_600SemiBold',
-          fontSize: 12,
-          letterSpacing: 0.4,
-          textTransform: 'uppercase',
-          color: palette.inkMuted,
-          paddingHorizontal: 4,
-        }}
-      >
-        {title}
-      </Text>
+      <SectionTitle>{title}</SectionTitle>
       <Card padding={14} radius={14} elevation="sm">
         <View style={{ gap: 16 }}>{children}</View>
       </Card>
@@ -752,23 +723,6 @@ function makeStyles(palette: Palette) {
       flex: 1,
       backgroundColor: palette.bg,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 18,
-      paddingTop: 12,
-      paddingBottom: 12,
-    },
-    headerSpacer: {
-      width: 22,
-    },
-    title: {
-      fontFamily: 'DMSerifDisplay_400Regular',
-      fontSize: 22,
-      color: palette.ink,
-      letterSpacing: -0.4,
-    },
     pressed: {
       opacity: 0.7,
     },
@@ -793,7 +747,7 @@ function makeStyles(palette: Palette) {
     },
     signOutWrap: {
       marginTop: 8,
-      gap: 10,
+      gap: 24,
     },
     signInWrap: {
       marginTop: 12,

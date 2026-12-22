@@ -60,17 +60,16 @@ export function CategoryManager() {
               accessibilityRole="button"
               accessibilityLabel={`Delete ${c.name}`}
               onPress={() => handleDelete(c.id, c.name)}
-              hitSlop={8}
               style={({ pressed }) => [
                 styles.deleteBtn,
                 pressed && styles.pressed,
               ]}
             >
               <PIcon
-                name="close"
-                size={16}
+                name="trash"
+                size={20}
                 color={palette.inkSoft}
-                strokeWidth={2.4}
+                strokeWidth={2}
               />
             </Pressable>
           ) : (
@@ -117,12 +116,10 @@ function makeStyles(palette: Palette) {
       color: palette.inkSoft,
     },
     deleteBtn: {
-      width: 28,
-      height: 28,
+      width: 48,
+      height: 48,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: 999,
-      backgroundColor: palette.surfaceAlt,
     },
     pressed: {
       opacity: 0.7,
