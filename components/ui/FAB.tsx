@@ -36,14 +36,14 @@ export function FAB({
       style={({ pressed }) => [
         styles.fab,
         {
-          backgroundColor: accent.base,
-          shadowColor: accent.base,
+          backgroundColor: accent.fill,
+          shadowColor: accent.fill,
         },
         pressed && styles.pressed,
       ]}
       hitSlop={8}
     >
-      <PIcon name={icon} size={26} color="#FFFFFF" strokeWidth={2.4} />
+      <PIcon name={icon} size={26} color={accent.onFill} strokeWidth={2.4} />
     </Pressable>
   );
 }

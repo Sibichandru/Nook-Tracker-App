@@ -35,6 +35,9 @@ export function SegmentedControl<T extends string>({
               if (!active) Haptics.selectionAsync().catch(() => {});
               onChange(o.value);
             }}
+            // 40dp segment + the bar's 4dp padding above and below = 48dp,
+            // all inside the bar's own bounds.
+            hitSlop={4}
             style={({ pressed }) => [
               styles.button,
               active && styles.buttonActive,
@@ -62,9 +65,11 @@ function makeStyles(palette: Palette) {
     },
     button: {
       flex: 1,
+      minHeight: 40,
       paddingVertical: 7,
       borderRadius: 8,
       alignItems: 'center',
+      justifyContent: 'center',
       backgroundColor: 'transparent',
     },
     buttonActive: {

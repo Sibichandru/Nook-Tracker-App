@@ -44,7 +44,8 @@ export type PIconName =
   | 'back'
   | 'tag'
   | 'wallet'
-  | 'trend';
+  | 'trend'
+  | 'trash';
 
 export const ALL_PICON_NAMES: PIconName[] = [
   'food',
@@ -78,6 +79,7 @@ export const ALL_PICON_NAMES: PIconName[] = [
   'tag',
   'wallet',
   'trend',
+  'trash',
 ];
 
 type PIconProps = {
@@ -275,6 +277,15 @@ function renderPaths(name: PIconName, color: string): ReactElement {
         <>
           <Path d="M3 17l6-6 4 4 8-9" />
           <Path d="M15 6h6v6" />
+        </>
+      );
+    case 'trash':
+      return (
+        <>
+          <Path d="M4 7h16" />
+          <Path d="M9 7V4h6v3" />
+          <Path d="M6 7l1 13h10l1-13" />
+          <Path d="M10 11v5M14 11v5" />
         </>
       );
   }

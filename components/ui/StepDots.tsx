@@ -6,7 +6,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { type Palette, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 
 type StepDotsProps = {
   total: number;
@@ -20,7 +20,6 @@ const ANIM_DURATION = 200;
 
 export function StepDots({ total, current }: StepDotsProps) {
   const { palette, accent } = useTheme();
-  const styles = makeStyles(palette);
 
   return (
     <View
@@ -75,13 +74,11 @@ function Dot({ active, completed, accentColor, inactiveColor }: DotProps) {
   );
 }
 
-function makeStyles(_palette: Palette) {
-  return StyleSheet.create({
-    row: {
-      flexDirection: 'row',
-      gap: 6,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-  });
-}
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

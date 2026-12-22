@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { type Accent, type Palette, useTheme } from '@/lib/theme';
 
@@ -39,9 +39,7 @@ export function Chip({
   );
 
   if (!onPress) {
-    return <Pressable accessibilityRole="text" style={styles.chip} disabled>
-      {content}
-    </Pressable>;
+    return <View style={styles.chip}>{content}</View>;
   }
 
   return (
@@ -50,6 +48,8 @@ export function Chip({
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected: active }}
       onPress={onPress}
+      // 36dp chip + 6dp slop above and below = 48dp touch area.
+      hitSlop={6}
       style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
     >
       {content}
@@ -63,12 +63,13 @@ function makeStyles(palette: Palette, accent: Accent, active: boolean) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
+      minHeight: 36,
       paddingHorizontal: 12,
       paddingVertical: 7,
       borderRadius: 999,
-      backgroundColor: active ? accent.base : palette.chipBg,
+      backgroundColor: active ? accent.fill : palette.chipBg,
       borderWidth: 1,
-      borderColor: active ? accent.base : palette.border,
+      borderColor: active ? accent.fill : palette.border,
     },
     pressed: {
       opacity: 0.7,
@@ -76,7 +77,7 @@ function makeStyles(palette: Palette, accent: Accent, active: boolean) {
     text: {
       fontFamily: 'Inter_500Medium',
       fontSize: 13,
-      color: active ? '#FFFFFF' : palette.ink,
+      color: active ? accent.onFill : palette.ink,
     },
   });
 }

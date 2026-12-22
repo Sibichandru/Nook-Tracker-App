@@ -5,7 +5,7 @@ import { type Accent, type Palette, useTheme } from '@/lib/theme';
 
 import { PIcon, type PIconName } from './PIcon';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 type ButtonProps = {
@@ -53,6 +53,8 @@ export function Button({
       accessibilityState={{ disabled: disabled || loading }}
       disabled={disabled || loading}
       onPress={handlePress}
+      // sm stays compact; the slop brings its touch area to 48dp.
+      hitSlop={size === 'sm' ? 6 : undefined}
       style={({ pressed }) => [
         styles.button,
         pressed && !disabled && !loading && styles.pressed,
@@ -90,17 +92,24 @@ function makeStyles(
 
   const bg =
     variant === 'primary'
-      ? accent.base
-      : variant === 'secondary'
+      ? accent.fill
+      : variant === 'secondary' || variant === 'danger'
       ? palette.surface
       : 'transparent';
   const textColor =
     variant === 'primary'
-      ? '#FFFFFF'
+      ? accent.onFill
       : variant === 'secondary'
       ? palette.ink
+      : variant === 'danger'
+      ? palette.negative
       : palette.inkMuted;
-  const borderColor = variant === 'secondary' ? palette.border : 'transparent';
+  const borderColor =
+    variant === 'secondary'
+      ? palette.border
+      : variant === 'danger'
+      ? palette.negative
+      : 'transparent';
 
   return StyleSheet.create({
     button: {
@@ -108,11 +117,12 @@ function makeStyles(
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
+      minHeight: size === 'sm' ? 36 : 48,
       paddingVertical: paddingV,
       paddingHorizontal: paddingH,
       borderRadius: 14,
       backgroundColor: bg,
-      borderWidth: variant === 'secondary' ? 1 : 0,
+      borderWidth: variant === 'secondary' || variant === 'danger' ? 1 : 0,
       borderColor,
       alignSelf: fullWidth ? 'stretch' : 'flex-start',
     },

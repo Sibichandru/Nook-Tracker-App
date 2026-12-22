@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/lib/theme';
 
@@ -44,7 +44,6 @@ export function Card({
   return (
     <View
       style={[
-        styles.base,
         {
           backgroundColor: palette.surface,
           borderRadius: radius,
@@ -60,7 +59,3 @@ export function Card({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  base: {},
-});

@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { type Palette, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 
 const TRACK_WIDTH = 40;
 const TRACK_HEIGHT = 24;
@@ -20,7 +20,7 @@ const THUMB_OFFSET_ON = TRACK_WIDTH - THUMB_SIZE - THUMB_INSET;
 type ToggleProps = {
   value: boolean;
   onChange: (v: boolean) => void;
-  /** Defaults to accent.base */
+  /** Defaults to accent.fill */
   accentColor?: string;
   accessibilityLabel?: string;
 };
@@ -32,9 +32,9 @@ export function Toggle({
   accessibilityLabel,
 }: ToggleProps) {
   const { palette, accent } = useTheme();
-  const styles = makeStyles(palette);
-  const onColor = accentColor ?? accent.base;
-  const offColor = palette.borderStrong;
+  const onColor = accentColor ?? accent.fill;
+  // inkSoft keeps the off track ≥ 3:1 against the card in both schemes.
+  const offColor = palette.inkSoft;
 
   const progress = useSharedValue(value ? 1 : 0);
 
@@ -68,33 +68,32 @@ export function Toggle({
       accessibilityState={{ checked: value }}
       accessibilityLabel={accessibilityLabel}
       onPress={() => onChange(!value)}
-      hitSlop={8}
+      hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
     >
       <Animated.View style={[styles.track, trackStyle]}>
-        <Animated.View style={[styles.thumb, thumbStyle]} />
+        <Animated.View
+          style={[styles.thumb, { backgroundColor: accent.onFill }, thumbStyle]}
+        />
       </Animated.View>
     </Pressable>
   );
 }
 
-function makeStyles(_palette: Palette) {
-  return StyleSheet.create({
-    track: {
-      width: TRACK_WIDTH,
-      height: TRACK_HEIGHT,
-      borderRadius: TRACK_HEIGHT / 2,
-      justifyContent: 'center',
-    },
-    thumb: {
-      width: THUMB_SIZE,
-      height: THUMB_SIZE,
-      borderRadius: THUMB_SIZE / 2,
-      backgroundColor: '#FFFFFF',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.2,
-      shadowRadius: 2,
-      elevation: 2,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  track: {
+    width: TRACK_WIDTH,
+    height: TRACK_HEIGHT,
+    borderRadius: TRACK_HEIGHT / 2,
+    justifyContent: 'center',
+  },
+  thumb: {
+    width: THUMB_SIZE,
+    height: THUMB_SIZE,
+    borderRadius: THUMB_SIZE / 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+});

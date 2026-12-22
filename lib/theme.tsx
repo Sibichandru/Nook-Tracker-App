@@ -6,15 +6,16 @@ import {
   useEffect,
   useState,
 } from 'react';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Appearance, useColorScheme } from 'react-native';
 
-import { ACCENTS, THEME } from '@/constants/theme';
+import { accentFor, ACCENTS, THEME } from '@/constants/theme';
 
 export type Scheme = 'light' | 'dark' | 'system';
 export type EffectiveScheme = 'light' | 'dark';
 export type AccentKey = keyof typeof ACCENTS;
 export type Palette = Record<keyof typeof THEME.light, string>;
-export type Accent = Record<keyof typeof ACCENTS.teal, string>;
+export type Accent = Record<keyof ReturnType<typeof accentFor>, string>;
 
 type ThemeContextValue = {
   scheme: Scheme;
@@ -78,11 +79,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     persist({ accent: a });
   };
 
+  // Native dialogs, date pickers and the status bar follow the app's choice,
+  // not only the phone's. null hands control back to the system setting.
+  // Optional call: react-native-web has no setColorScheme.
+  useEffect(() => {
+    Appearance.setColorScheme?.(scheme === 'system' ? null : scheme);
+  }, [scheme]);
+
   const effectiveScheme: EffectiveScheme =
     scheme === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : scheme;
 
   const palette = THEME[effectiveScheme] as Palette;
-  const accent = ACCENTS[accentKey] as Accent;
+  const accent: Accent = accentFor(accentKey, effectiveScheme);
 
   return (
     <ThemeContext.Provider
@@ -96,6 +104,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setAccent,
       }}
     >
+      <StatusBar style={effectiveScheme === 'dark' ? 'light' : 'dark'} />
       {children}
     </ThemeContext.Provider>
   );
