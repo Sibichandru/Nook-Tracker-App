@@ -28,7 +28,7 @@ const SLIDES: Slide[] = [
   {
     icon: 'bell',
     headline: 'Capture finds payments',
-    body: 'Capture can read bank and UPI notifications and list the payments for you to review. It is off until you turn it on in Settings, under Capture.',
+    body: 'Capture can read bank and UPI notifications and list the payments for you to review. It is off until you turn on Capture from notifications in Settings.',
   },
   {
     icon: 'wallet',

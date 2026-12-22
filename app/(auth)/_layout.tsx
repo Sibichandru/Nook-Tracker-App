@@ -1,5 +1,5 @@
 import { Redirect, router, Stack } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { useAuth } from '@/lib/auth-context';
 import { FLAGS } from '@/lib/featureFlags';
@@ -8,11 +8,14 @@ export default function AuthLayout() {
   const { user, initializing } = useAuth();
 
   const signedIn = !!user;
+  const left = useRef(false);
 
   // Signed in: pop back to where login was opened from (Settings) so no second
   // dashboard is stacked; with no history (right after onboarding) replace.
   useEffect(() => {
-    if (!FLAGS.enableSignIn || initializing || !signedIn) return;
+    if (!signedIn) left.current = false;
+    if (!FLAGS.enableSignIn || initializing || !signedIn || left.current) return;
+    left.current = true;
     if (router.canGoBack()) router.back();
     else router.replace('/dashboard');
   }, [initializing, signedIn]);
