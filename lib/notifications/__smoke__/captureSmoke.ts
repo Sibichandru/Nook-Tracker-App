@@ -9,6 +9,9 @@
 
 import { strict as assert } from 'node:assert';
 
+import { withNewRows } from '../../domain/expenseOrder.ts';
+import { msUntilNextMidnight } from '../../domain/midnight.ts';
+
 import { effectivePackages, SMS_PACKAGES } from '../allowlist.ts';
 import { describeListenerHealth, summarizeListenerLog } from '../health.ts';
 import { parseNotification } from '../parser.ts';
@@ -185,6 +188,48 @@ check('freshCaptures: newest line first, as per-line inserts left the store', ()
   const b = cap('09:01', 2);
   const c = cap('09:01', 3);
   assert.deepEqual(freshCaptures([a, b, c], []), [c, b, a]);
+});
+
+check('withNewRows: a batch lands newest-first, ahead of same-minute rows', () => {
+  // What the store does with the drain's batch. A failure means captures show
+  // out of order, or below an older row from the same minute.
+  const row = (id: string, date: string, time: string) => ({ id, date, time });
+  const existing = [
+    row('x', '2026-12-02', '08:00'),
+    row('y', '2026-12-01', '09:01'),
+    row('z', '2026-12-01', '08:00'),
+  ];
+  const batch = [
+    row('d', '2026-12-03', '07:00'),
+    row('c', '2026-12-01', '09:01'),
+    row('b', '2026-12-01', '09:01'),
+    row('a', '2026-12-01', '09:00'),
+  ];
+  assert.deepEqual(
+    withNewRows(batch, existing).map((r) => r.id),
+    ['d', 'x', 'c', 'b', 'y', 'a', 'z'],
+  );
+});
+
+// ── new day while the app is open ────────────────────────────────────────
+// A failure here means the dashboard keeps showing yesterday after midnight.
+
+check('msUntilNextMidnight: counts to local midnight, across a year end', () => {
+  assert.equal(msUntilNextMidnight(new Date(2026, 11, 22, 23, 59, 59, 500)), 500);
+  assert.equal(msUntilNextMidnight(new Date(2026, 11, 31, 12)), 12 * 3_600_000);
+  assert.equal(msUntilNextMidnight(new Date(2026, 11, 22)), 24 * 3_600_000);
+});
+
+check('msUntilNextMidnight: a 23-hour DST day', () => {
+  const tz = process.env.TZ;
+  process.env.TZ = 'America/Los_Angeles';
+  try {
+    // Clocks go forward on 8 March 2026 there.
+    assert.equal(msUntilNextMidnight(new Date(2026, 2, 8)), 23 * 3_600_000);
+  } finally {
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
+  }
 });
 
 // ── amounts ──────────────────────────────────────────────────────────────

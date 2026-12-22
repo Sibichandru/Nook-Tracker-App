@@ -17,6 +17,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/Button';
 import { NookLoadingScreen } from '@/components/ui/NookLoadingScreen';
 import { AuthProvider } from '@/lib/auth-context';
+import { msUntilNextMidnight } from '@/lib/domain/midnight';
 import { useDrainOnForeground } from '@/lib/notifications/useDrainOnForeground';
 import { usePendingReminder } from '@/lib/notifications/usePendingReminder';
 import { useStore } from '@/lib/store';
@@ -28,8 +29,17 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 
 // Start reading the database now, so it overlaps font loading. hydrate() runs
 // once: HydrationGate awaits this same run and reports its error, or starts a
-// fresh one if this one has already failed.
-useStore.getState().hydrate().catch(() => {});
+// fresh one if this one has already failed. Only the error's name is logged
+// here: a message could quote stored data.
+useStore
+  .getState()
+  .hydrate()
+  .catch((e: unknown) => {
+    console.error(
+      'Store hydration failed at startup:',
+      e instanceof Error ? e.name : typeof e,
+    );
+  });
 
 /** How long the splash waits for the data before the loader takes over. */
 const SPLASH_MAX_WAIT_MS = 1500;
@@ -148,24 +158,41 @@ function NotificationDrainer() {
 
 /**
  * Android keeps the process alive for days, so hydrate's date and recurring
- * catch-up go stale. On each return to the foreground: move `ui.today` on if
- * the day has changed (the dashboard's period follows it) and run the
- * recurring engine, which only inserts what's due and queues behind any other
- * transaction (the drain starts on the same event).
+ * catch-up go stale. On each return to the foreground, and at each local
+ * midnight while the app stays open: move `ui.today` on if the day has changed
+ * (the dashboard's period follows it) and run the recurring engine, which only
+ * inserts what's due and queues behind any other transaction (the drain starts
+ * on the same 'active' event).
  */
 function useNewDayOnForeground() {
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
+    const refresh = () => {
       const store = useStore.getState();
       // This only mounts after hydrate; the check keeps it a no-op otherwise,
       // since the engine must not run from cursors hydrate hasn't loaded.
-      if (state !== 'active' || !store.hydrated) return;
+      if (!store.hydrated) return;
       store.refreshToday();
       store.runRecurringEngine().catch((e: unknown) => {
         console.error('Recurring run failed:', e);
       });
+    };
+
+    // A timer that fires a little early finds the same day, does nothing and
+    // re-arms for the few milliseconds left.
+    let midnight: ReturnType<typeof setTimeout>;
+    const atMidnight = () => {
+      refresh();
+      midnight = setTimeout(atMidnight, msUntilNextMidnight(new Date()));
+    };
+    midnight = setTimeout(atMidnight, msUntilNextMidnight(new Date()));
+
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
     });
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      clearTimeout(midnight);
+    };
   }, []);
 }
 
@@ -179,6 +206,9 @@ function useNotificationRouting() {
     const go = (response: Notifications.NotificationResponse | null) => {
       const route = response?.notification.request.content.data?.route;
       if (typeof route !== 'string') return;
+      // Before onboarding is done, dismissTo would replace the onboarding
+      // screen with the dashboard.
+      if (!useStore.getState().settings.onboarded) return;
       // dismissTo, not push or navigate: both add a second dashboard when it's
       // already in the stack under Settings. dismissTo goes back to it, and
       // stays put when it's already showing.

@@ -24,6 +24,7 @@ import {
 import { getDatabase } from './db/database';
 import { dedupeImport, type ImportedExpense } from './domain/csv';
 import { toISODate } from './domain/dates';
+import { withNewRows } from './domain/expenseOrder';
 import { computeOccurrences } from './domain/recurring';
 import { DEFAULT_SETTINGS } from './domain/settings';
 import type {
@@ -147,13 +148,6 @@ const DEFAULT_UI: UIState = {
   activePeriod: 'month',
   activeCategoryFilter: null,
   today: toISODate(new Date()),
-};
-
-/** Newest first, matching the repo's `ORDER BY date DESC, time DESC`. */
-const sortExpenses = (a: Expense, b: Expense): number => {
-  if (a.date !== b.date) return a.date > b.date ? -1 : 1;
-  if (a.time !== b.time) return a.time > b.time ? -1 : 1;
-  return 0;
 };
 
 const sortCategories = (cats: Category[]): Category[] =>
@@ -294,9 +288,7 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
         // next engine run or launch retries it.
         console.error('Recurring catch-up failed:', e);
       }
-      const expenses = [...caughtUp.newExpenses, ...initialExpenses].sort(
-        sortExpenses,
-      );
+      const expenses = withNewRows(caughtUp.newExpenses, initialExpenses);
       const mergedRecurring = withCursors(recurring, caughtUp.updatedRules);
 
       set({
@@ -340,9 +332,7 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
         // still propagates to the caller.
         if (caughtUp.updatedRules.length > 0) {
           set((s) => ({
-            expenses: [...caughtUp.newExpenses, ...s.expenses].sort(
-              sortExpenses,
-            ),
+            expenses: withNewRows(caughtUp.newExpenses, s.expenses),
             recurring: withCursors(s.recurring, caughtUp.updatedRules),
           }));
         }
@@ -351,7 +341,7 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
 
   addExpense: async (input) => {
     const expense = await ExpensesRepo.create(input);
-    set((s) => ({ expenses: [expense, ...s.expenses].sort(sortExpenses) }));
+    set((s) => ({ expenses: withNewRows([expense], s.expenses) }));
     return expense;
   },
   updateExpense: async (id, patch) => {
@@ -370,7 +360,7 @@ export const useStore = create<StoreState & StoreActions>((set, get) => ({
   insertExpenses: async (rows) => {
     if (rows.length === 0) return [];
     const created = await queueTxn(() => ExpensesRepo.createMany(rows));
-    set((s) => ({ expenses: [...created, ...s.expenses].sort(sortExpenses) }));
+    set((s) => ({ expenses: withNewRows(created, s.expenses) }));
     return created;
   },
   importExpenses: async (rows) => {

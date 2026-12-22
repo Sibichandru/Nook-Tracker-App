@@ -30,12 +30,20 @@ let google:
   | Promise<typeof import("@react-native-google-signin/google-signin")>
   | undefined;
 
-/** Google Sign-In, configured on first use; every call below goes through it. */
+/**
+ * Google Sign-In, configured on first use; every call below goes through it.
+ * A failed load or configure is forgotten, so the next tap tries again.
+ */
 const loadGoogle = () =>
-  (google ??= import("@react-native-google-signin/google-signin").then((m) => {
-    m.GoogleSignin.configure({ webClientId: WEB_CLIENT_ID });
-    return m;
-  }));
+  (google ??= import("@react-native-google-signin/google-signin")
+    .then((m) => {
+      m.GoogleSignin.configure({ webClientId: WEB_CLIENT_ID });
+      return m;
+    })
+    .catch((e: unknown) => {
+      google = undefined;
+      throw e;
+    }));
 
 const loadFirebase = () =>
   Promise.all([import("./firebase"), import("firebase/auth")]);
