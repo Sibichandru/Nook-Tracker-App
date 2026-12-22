@@ -17,7 +17,8 @@
     "smoke:dates": "TZ=Asia/Kolkata node --experimental-strip-types lib/domain/__smoke__/datesSmoke.ts && TZ=America/Los_Angeles node --experimental-strip-types lib/domain/__smoke__/datesSmoke.ts",
     "smoke:recurring": "node --experimental-strip-types lib/domain/__smoke__/recurringSmoke.ts",
     "smoke:capture": "node --experimental-strip-types lib/notifications/__smoke__/captureSmoke.ts",
-    "smoke:data": "node --experimental-strip-types lib/domain/__smoke__/dataSmoke.ts"
+    "smoke:data": "node --experimental-strip-types lib/domain/__smoke__/dataSmoke.ts",
+    "smoke:auth": "node --experimental-strip-types lib/domain/__smoke__/authSmoke.ts"
   },
   "dependencies": {
     "@expo-google-fonts/dm-serif-display": "^0.4.2",

@@ -1,4 +1,4 @@
-import { AntDesign } from '@expo/vector-icons';
+import { GoogleSigninButton } from '@react-native-google-signin/google-signin';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PRIVACY_POLICY_URL } from '@/constants/links';
 import { ACCENTS } from '@/constants/theme';
-import { signInWithGoogle } from '@/lib/auth';
+import { authErrorMessage, signInWithGoogle } from '@/lib/auth';
 import { type Palette, useTheme } from '@/lib/theme';
 
 export default function LoginScreen() {
@@ -35,31 +35,19 @@ export default function LoginScreen() {
       // redirects to /dashboard automatically. No manual navigation here.
       if (!user) return;
     } catch (e: unknown) {
-      const message =
-        e instanceof Error ? e.message : 'Sign-in failed. Please try again.';
-      setError(message);
+      setError(authErrorMessage(e));
     } finally {
       setSigningIn(false);
     }
   };
 
-  const handleSkip = () => router.replace('/dashboard');
+  // Reached right after onboarding and from Settings.
+  const handleSkip = () =>
+    router.canGoBack() ? router.back() : router.replace('/dashboard');
 
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style={effectiveScheme === 'dark' ? 'light' : 'dark'} />
-
-      <View style={styles.topBar}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Skip"
-          hitSlop={16}
-          onPress={handleSkip}
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          <Text style={styles.skipLink}>Skip ›</Text>
-        </Pressable>
-      </View>
 
       <View style={styles.content}>
         <View style={styles.brandRow}>
@@ -72,37 +60,33 @@ export default function LoginScreen() {
         <Text style={styles.headline}>Where did{'\n'}the money go?</Text>
 
         <Text style={styles.supporting}>
-          Track every rupee in seconds.{'\n'}
-          Categories, tags and budgets — kept on your phone.
+          Signing in is optional. Alcove uses your Google name, email and
+          profile photo to identify your account. Your expenses stay on this
+          phone either way.
         </Text>
 
         <View style={styles.spacer} />
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Continue with Google"
+        <GoogleSigninButton
+          size={GoogleSigninButton.Size.Wide}
+          color={
+            effectiveScheme === 'dark'
+              ? GoogleSigninButton.Color.Dark
+              : GoogleSigninButton.Color.Light
+          }
           disabled={signingIn}
           onPress={handleGoogleSignIn}
-          style={({ pressed }) => [
-            styles.googleButton,
-            (pressed || signingIn) && styles.pressed,
-          ]}
-        >
-          {signingIn ? (
-            <ActivityIndicator color={palette.ink} />
-          ) : (
-            <>
-              <AntDesign name="google" size={18} color="#4285F4" />
-              <Text style={styles.googleButtonText}>Continue with Google</Text>
-            </>
-          )}
-        </Pressable>
+          style={styles.googleButton}
+        />
+        {signingIn ? (
+          <ActivityIndicator color={palette.ink} style={styles.spinner} />
+        ) : null}
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Continue as guest"
+          accessibilityLabel="Continue without signing in"
           hitSlop={12}
           onPress={handleSkip}
           style={({ pressed }) => [
@@ -110,7 +94,7 @@ export default function LoginScreen() {
             pressed && styles.pressed,
           ]}
         >
-          <Text style={styles.guestButtonText}>Continue as guest →</Text>
+          <Text style={styles.guestButtonText}>Not now</Text>
         </Pressable>
 
         <Pressable
@@ -131,16 +115,6 @@ function makeStyles(palette: Palette) {
     safe: {
       flex: 1,
       backgroundColor: palette.bg,
-    },
-    topBar: {
-      flexDirection: 'row',
-      justifyContent: 'flex-end',
-      padding: 24,
-    },
-    skipLink: {
-      fontFamily: 'Inter_500Medium',
-      fontSize: 15,
-      color: palette.inkMuted,
     },
     content: {
       flex: 1,
@@ -190,26 +164,12 @@ function makeStyles(palette: Palette) {
       flex: 1,
     },
     googleButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 10,
-      paddingVertical: 16,
-      borderRadius: 16,
-      backgroundColor: palette.surface,
-      borderWidth: 1,
-      borderColor: palette.border,
+      width: '100%',
+      height: 48,
       marginBottom: 12,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.04,
-      shadowRadius: 6,
-      elevation: 1,
     },
-    googleButtonText: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 16,
-      color: palette.ink,
+    spinner: {
+      marginBottom: 12,
     },
     error: {
       fontFamily: 'Inter_400Regular',
@@ -220,7 +180,8 @@ function makeStyles(palette: Palette) {
     },
     guestButton: {
       alignItems: 'center',
-      paddingVertical: 12,
+      justifyContent: 'center',
+      minHeight: 48,
       marginBottom: 8,
     },
     guestButtonText: {
@@ -229,6 +190,8 @@ function makeStyles(palette: Palette) {
       color: palette.inkMuted,
     },
     footer: {
+      minHeight: 48,
+      textAlignVertical: 'center',
       fontFamily: 'Inter_400Regular',
       textAlign: 'center',
       fontSize: 12,

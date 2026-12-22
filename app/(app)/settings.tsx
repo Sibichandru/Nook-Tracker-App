@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { PRIVACY_POLICY_URL } from '@/constants/links';
+import { ACCOUNT_DELETION_URL, PRIVACY_POLICY_URL } from '@/constants/links';
 import { NOTIFICATION_SETUP_DISMISS_KEY } from '@/components/dashboard/NotificationAccessSetup';
 import { AccentSwatchRow } from '@/components/settings/AccentSwatchRow';
 import { CategoryManager } from '@/components/settings/CategoryManager';
@@ -22,7 +22,7 @@ import { Card } from '@/components/ui/Card';
 import { PIcon } from '@/components/ui/PIcon';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Toggle } from '@/components/ui/Toggle';
-import { signOutAll } from '@/lib/auth';
+import { authErrorMessage, deleteAccount, signOutAll } from '@/lib/auth';
 import { useAuth } from '@/lib/auth-context';
 import { exportAndShareExpenses } from '@/lib/export';
 import { FLAGS } from '@/lib/featureFlags';
@@ -47,6 +47,7 @@ import {
   useTheme,
 } from '@/lib/theme';
 import type { Density, Settings } from '@/lib/types';
+import { useBusy } from '@/lib/useBusy';
 
 export default function SettingsScreen() {
   const { palette, scheme, accentKey, setScheme, setAccent } = useTheme();
@@ -58,6 +59,7 @@ export default function SettingsScreen() {
   const categories = useStore((s) => s.categories);
 
   const importExpenses = useStore((s) => s.importExpenses);
+  const [deleting, runBusy] = useBusy();
 
   const handleExport = async () => {
     try {
@@ -131,17 +133,47 @@ export default function SettingsScreen() {
   };
 
   const handleSignOut = () => {
-    Alert.alert('Sign out?', 'You can sign back in any time.', [
+    Alert.alert('Sign out?', 'Your expenses stay on this phone. You can sign back in any time.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign out',
         style: 'destructive',
         onPress: async () => {
-          await signOutAll();
-          router.replace('/login');
+          try {
+            await signOutAll();
+          } catch (e) {
+            Alert.alert("Couldn't sign out", authErrorMessage(e));
+          }
         },
       },
     ]);
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Delete your account?',
+      'This permanently deletes your Alcove account: the name, email, profile photo and ID held for sign-in. Expenses and settings on this phone are not deleted. You may be asked to sign in again to confirm.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete account',
+          style: 'destructive',
+          onPress: () =>
+            void runBusy(async () => {
+              try {
+                if ((await deleteAccount()) === 'deleted') {
+                  Alert.alert(
+                    'Account deleted',
+                    'Your account has been deleted. Expenses on this phone were not removed.',
+                  );
+                }
+              } catch (e) {
+                Alert.alert("Couldn't delete account", authErrorMessage(e));
+              }
+            }),
+        },
+      ],
+    );
   };
 
   const handleSetScheme = (s: Scheme) => {
@@ -274,10 +306,20 @@ export default function SettingsScreen() {
             </Card>
           ) : (
             <Card padding={16} radius={16} elevation="sm">
-              <Text style={styles.profileName}>Using as guest</Text>
+              <Text style={styles.profileName}>Not signed in</Text>
               <Text style={styles.profileEmail}>
-                Sign in to enable cloud backup later.
+                Signing in is optional. Your expenses stay on this phone either
+                way.
               </Text>
+              <View style={styles.signInWrap}>
+                <Button
+                  label="Sign in"
+                  size="lg"
+                  variant="secondary"
+                  onPress={() => router.push('/login')}
+                  fullWidth
+                />
+              </View>
             </Card>
           )}
           </>
@@ -550,14 +592,41 @@ export default function SettingsScreen() {
               strokeWidth={2}
             />
           </Pressable>
+          {FLAGS.enableSignIn ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="How to delete your account"
+              onPress={() =>
+                Linking.openURL(ACCOUNT_DELETION_URL).catch(() => {})
+              }
+              style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
+            >
+              <Text style={styles.navLabel}>How to delete your account</Text>
+              <PIcon
+                name="chevron"
+                size={16}
+                color={palette.inkSoft}
+                strokeWidth={2}
+              />
+            </Pressable>
+          ) : null}
         </Section>
 
         {FLAGS.enableSignIn && user ? (
           <View style={styles.signOutWrap}>
             <Button
               label="Sign out"
+              size="lg"
               variant="secondary"
               onPress={handleSignOut}
+              fullWidth
+            />
+            <Button
+              label="Delete account"
+              size="lg"
+              variant="secondary"
+              onPress={handleDeleteAccount}
+              loading={deleting}
               fullWidth
             />
           </View>
@@ -678,6 +747,10 @@ function makeStyles(palette: Palette) {
     },
     signOutWrap: {
       marginTop: 8,
+      gap: 10,
+    },
+    signInWrap: {
+      marginTop: 12,
     },
     versionLabel: {
       fontFamily: 'Inter_400Regular',
@@ -691,6 +764,7 @@ function makeStyles(palette: Palette) {
       justifyContent: 'space-between',
       alignItems: 'center',
       paddingVertical: 8,
+      minHeight: 48,
     },
     navLabel: {
       fontFamily: 'Inter_500Medium',

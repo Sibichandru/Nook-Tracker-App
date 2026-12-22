@@ -9,11 +9,8 @@
  *   3) The Firebase auth state listener (see lib/auth-context.tsx) fires; the
  *      router redirects to /dashboard.
  *
- * BEFORE THIS WORKS:
- *   Paste the OAuth Web Client ID into WEB_CLIENT_ID below. Find it at either:
- *     - google-services.json → oauth_client → entry with `"client_type": 3`
- *     - Google Cloud Console → APIs & Services → Credentials → "Web client
- *       (auto created by Google Service)"
+ * Android needs an Android OAuth client (package name + signing SHA-1) in the
+ * same Google project as the web client below. No google-services.json is used.
  */
 
 import {
@@ -22,10 +19,16 @@ import {
 } from "@react-native-google-signin/google-signin";
 import {
   GoogleAuthProvider,
+  deleteUser,
   signOut as firebaseSignOut,
+  reauthenticateWithCredential,
   signInWithCredential,
   type User,
 } from "firebase/auth";
+
+import { runAccountDeletion } from "./domain/accountDeletion.ts";
+
+export { authErrorMessage } from "./domain/accountDeletion.ts";
 
 // ./firebase is imported inside the functions, not here: importing this module
 // (Settings does, for signOutAll) must not initialise Firebase while sign-in is
@@ -51,12 +54,8 @@ export async function signInWithGoogle(): Promise<User | null> {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
     const result = await GoogleSignin.signIn();
 
-    // v16+ returns { type: 'success', data: { idToken, user } }; older
-    // versions returned { idToken, user } at the top level. Handle both.
-    const idToken =
-      (result as { data?: { idToken?: string | null } })?.data?.idToken ??
-      (result as { idToken?: string | null }).idToken;
-
+    if (result.type === "cancelled") return null;
+    const idToken = result.data.idToken;
     if (!idToken) {
       throw new Error("Google Sign-In did not return an ID token.");
     }
@@ -66,13 +65,10 @@ export async function signInWithGoogle(): Promise<User | null> {
     const userCredential = await signInWithCredential(auth, credential);
     return userCredential.user;
   } catch (e: unknown) {
-    const code = (e as { code?: string }).code;
-    if (
-      code === statusCodes.SIGN_IN_CANCELLED ||
-      code === statusCodes.IN_PROGRESS
-    ) {
-      return null;
-    }
+    if ((e as { code?: string }).code === statusCodes.IN_PROGRESS) return null;
+    // Drop the Google session so the next attempt shows the account picker
+    // again instead of silently reusing the account that just failed.
+    await GoogleSignin.signOut().catch(() => {});
     throw e;
   }
 }
@@ -86,4 +82,45 @@ export async function signOutAll(): Promise<void> {
     // Google session may not exist (e.g. user never signed in via Google
     // on this install). Safe to swallow.
   }
+}
+
+/**
+ * Permanently deletes the Firebase account (Play Store requirement). Asks for a
+ * fresh Google sign-in if Firebase says the login is too old.
+ */
+export async function deleteAccount(): Promise<"deleted" | "cancelled"> {
+  const { auth } = await import("./firebase");
+  const user = auth.currentUser;
+  if (!user) throw new Error("Not signed in.");
+  return runAccountDeletion({
+    deleteUser: () => deleteUser(user),
+    reauthenticate: async () => {
+      await GoogleSignin.hasPlayServices();
+      // Without this Android reuses the last Google account with no picker, so
+      // a user who once chose the wrong account could never choose the right one.
+      await GoogleSignin.signOut().catch(() => {});
+      const result = await GoogleSignin.signIn();
+      if (result.type === "cancelled") return false;
+      const idToken = result.data.idToken;
+      if (!idToken) throw new Error("Google Sign-In did not return an ID token.");
+      await reauthenticateWithCredential(
+        user,
+        GoogleAuthProvider.credential(idToken),
+      );
+      return true;
+    },
+    cleanup: async () => {
+      for (const step of [
+        () => GoogleSignin.revokeAccess(),
+        () => GoogleSignin.signOut(),
+        () => firebaseSignOut(auth),
+      ]) {
+        try {
+          await step();
+        } catch {
+          // keep going: each step is independent
+        }
+      }
+    },
+  });
 }

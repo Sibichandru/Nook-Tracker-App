@@ -6,11 +6,12 @@ Alcove is an expense tracker that keeps your data on your phone. This policy exp
 
 ## The short version
 
-- There is no account in this version of Alcove. You don't sign in.
-- Nothing is sent to the developer or to any server. Nothing is uploaded or shared.
-- Your expenses are stored in a database on your phone.
+- Signing in with Google is optional. Every feature works without it.
+- If you never sign in, nothing leaves your phone. Nothing is sent to the developer or to any server.
+- If you sign in, your Google name, email address, profile photo link and an account ID are stored by Google Firebase Authentication so the app can recognise you.
+- Your expenses stay on your phone either way. They are never uploaded.
 - Android's cloud backup of app data is turned off for Alcove.
-- Uninstalling Alcove deletes everything it stored.
+- You can delete your account and your data at any time. See "Deleting your account and data" below.
 
 ## What Alcove stores
 
@@ -28,13 +29,32 @@ If you turn it on, Alcove can log expenses automatically from notifications.
 
 Capture is off until you agree to it. You can turn it off at any time in Alcove's Settings. To stop Alcove reading notifications completely, revoke Notification Access in your phone's Android Settings.
 
+## Optional: signing in with Google
+
+You can sign in with your Google account when you first open Alcove, or later from Settings. You don't have to.
+
+- **What we receive from Google:** your name, email address, profile photo link and an account ID. Firebase Authentication also records when you created the account and when you last signed in.
+- **Who stores it:** Firebase Authentication, a Google service, stores this on the developer's behalf. For security it also processes your IP address and device or browser information. See https://firebase.google.com/support/privacy
+- **What it is used for:** to identify your account and to show your name and email in the app.
+- **Sharing:** it is not sold, not shared with anyone else and not used for advertising.
+- **Security:** the data is encrypted in transit.
+- **How long it is kept:** until you delete your account.
+- **Signing out:** signing out of Alcove does not delete your account.
+
+Signing in does not upload your expenses. They stay on your phone.
+
 ## Exporting your data
 
 Exporting to CSV happens only when you ask for it. The file goes wherever you choose to send it, using your phone's share menu. Once you share it, that app or service handles it under its own policy.
 
-## Deleting your data
+## Deleting your account and data
 
-Uninstalling Alcove deletes all the data it stored on your phone. Because Android's cloud backup is disabled for Alcove, no copy is left behind in a backup.
+**Your account.** If you signed in, you can delete your account in two ways:
+
+- In the app: Settings → Delete account. This deletes your account record immediately.
+- Without the app: follow the steps at https://github.com/Sibichandru/Nook-Tracker-App/blob/main/docs/delete-account.md
+
+**Data on your phone.** Uninstalling Alcove deletes all the data it stored on your phone. Because Android's cloud backup is disabled for Alcove, no copy is left behind in a backup. Deleting your account does not delete this data, because it was never on a server.
 
 ## Changes to this policy
 
@@ -42,4 +62,4 @@ If a future version changes how your data is handled, this policy will be update
 
 ## Contact
 
-Questions about this policy: open an issue at https://github.com/Sibichandru/Nook-Tracker-App/issues
+Questions about this policy: open an issue at https://github.com/Sibichandru/Nook-Tracker-App/issues or email CONTACT_EMAIL_PLACEHOLDER

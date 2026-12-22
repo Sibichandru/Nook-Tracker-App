@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { NookMark, NookWordmark } from '@/components/ui/NookMark';
 import { type PIconName } from '@/components/ui/PIcon';
 import { StepDots } from '@/components/ui/StepDots';
+import { FLAGS } from '@/lib/featureFlags';
 import { useStore } from '@/lib/store';
 import { type Palette, useTheme } from '@/lib/theme';
 
@@ -44,8 +45,8 @@ export default function OnboardingScreen() {
 
   const finish = async () => {
     await updateSettings({ onboarded: true });
-    // Send back to / so it re-evaluates against current auth state
-    router.replace('/');
+    // Offer the optional Google sign-in once, right after onboarding.
+    router.replace(FLAGS.enableSignIn ? '/login' : '/');
   };
 
   const handleNext = () => {
