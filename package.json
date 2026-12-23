@@ -21,7 +21,8 @@
     "smoke:auth": "node --experimental-strip-types lib/domain/__smoke__/authSmoke.ts",
     "smoke:filters": "node --experimental-strip-types lib/domain/__smoke__/filtersSmoke.ts",
     "smoke:sheet": "node --experimental-strip-types lib/domain/__smoke__/sheetSmoke.ts",
-    "smoke:theme": "node --experimental-strip-types lib/domain/__smoke__/themeSmoke.ts"
+    "smoke:theme": "node --experimental-strip-types lib/domain/__smoke__/themeSmoke.ts",
+    "check:bundle": "expo export:embed --eager --platform android --dev false --bundle-output .expo/check-bundle/index.android.bundle --assets-dest .expo/check-bundle"
   },
   "dependencies": {
     "@expo-google-fonts/dm-serif-display": "^0.4.2",
@@ -31,6 +32,7 @@
     "@react-native-community/datetimepicker": "8.4.4",
     "@react-native-google-signin/google-signin": "^16.1.2",
     "@react-navigation/native": "^7.1.8",
+    "babel-preset-expo": "~54.0.10",
     "date-fns": "^4.1.0",
     "expo": "~54.0.38",
     "expo-build-properties": "~1.0.10",
