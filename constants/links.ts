@@ -4,4 +4,4 @@ export const PRIVACY_POLICY_URL =
 export const ACCOUNT_DELETION_URL =
   'https://quietshelf-a100c.firebaseapp.com/delete-account';
 // Public contact address, as published in docs/privacy-policy.md.
-export const SUPPORT_EMAIL = 'sibi.sibichandru@gmail.com';
+export const SUPPORT_EMAIL = 'quiteshelf@gmail.com';

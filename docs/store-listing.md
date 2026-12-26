@@ -80,7 +80,7 @@ First release on Google Play. Add transactions, set monthly budgets, track recur
 
 | Field | Value |
 |---|---|
-| Email (required, shown publicly) | sibi.sibichandru@gmail.com |
+| Email (required, shown publicly) | quiteshelf@gmail.com |
 | Website | https://quietshelf-a100c.firebaseapp.com |
 | Phone | Leave empty; it would be public |
 | Privacy policy (App content) | https://quietshelf-a100c.firebaseapp.com/privacy-policy |
