@@ -1,7 +1,7 @@
 {
   "name": "nook",
   "main": "expo-router/entry",
-  "version": "1.7.0",
+  "version": "1.0.0",
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
@@ -22,7 +22,8 @@
     "smoke:filters": "node --experimental-strip-types lib/domain/__smoke__/filtersSmoke.ts",
     "smoke:sheet": "node --experimental-strip-types lib/domain/__smoke__/sheetSmoke.ts",
     "smoke:theme": "node --experimental-strip-types lib/domain/__smoke__/themeSmoke.ts",
-    "check:bundle": "expo export:embed --eager --platform android --dev false --bundle-output .expo/check-bundle/index.android.bundle --assets-dest .expo/check-bundle"
+    "check:bundle": "expo export:embed --eager --platform android --dev false --bundle-output .expo/check-bundle/index.android.bundle --assets-dest .expo/check-bundle",
+    "eas-build-pre-install": "node scripts/eas-pre-install.js"
   },
   "dependencies": {
     "@expo-google-fonts/dm-serif-display": "^0.4.2",

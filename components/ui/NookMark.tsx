@@ -1,291 +1,198 @@
 /**
- * The Nook brand mark and wordmark.
+ * The Tuckaway brand mark and wordmark.
  *
- * Direction 4a — a geometric letterform N: two round-capped stems and a −38°
- * diagonal, with an amber coin resting at the foot of the right stem. Kept as
- * vector rather than a bitmap so it stays crisp at every size and can pick up
- * the user's accent colour, which a PNG can't.
+ * A folded-wing "t": a mint stem that curves into a cradle, an emerald wing
+ * folded over it, and a gold coin tucked inside the curve. The colours are the
+ * brand's own and do not follow the user's accent.
  *
- * The strokes are baked as flat line coordinates rather than a rotated rect,
- * because the icon rasteriser (ImageMagick) silently drops SVG `transform`.
- * The same numbers appear in `assets/brand/*.svg`, which `npm run icons`
- * renders into the launcher/splash PNGs. If you change the shape here, change
- * it there too — they are intentionally duplicated because one is compiled into
- * the app binary and the other renders at runtime.
+ * The same shapes appear in `assets/brand/*.svg`, which `npm run icons` renders
+ * into the launcher and splash PNGs. If you change the shape here, change it
+ * there too — one is compiled into the app binary, the other draws at runtime.
+ * (File and component names keep the app's old working name, "Nook".)
  */
 
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
+  interpolate,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
-  withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, G, Line, Rect } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { useAccent, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 
-/** Stroke centre-lines in the 100×100 box. Round caps supply the stem shape. */
-const STROKE_WIDTH = 10.5;
-const STROKES = [
-  { x1: 32.25, y1: 32.25, x2: 32.25, y2: 67.75 }, // left stem
-  { x1: 67.75, y1: 32.25, x2: 67.75, y2: 67.75 }, // right stem
-  { x1: 25.6, y1: 34.83, x2: 49.3, y2: 65.17 }, // diagonal, −38°
-];
-const COIN = { cx: 69.5, cy: 74.5, r: 6.5 };
-
-/** Warm paper the strokes are cut from, and the amber that means "money". */
-export const NOOK_PAPER = '#F7F3EA';
-export const NOOK_COIN = '#E2A046';
-/** Corner radius as a fraction of the tile, matching the launcher icon. */
-const CORNER_RADIUS_RATIO = 0.24;
-
-export type NookMarkVariant =
-  /** Accent tile, paper letterform — the primary lockup. */
-  | 'color'
-  /** Paper tile, accent letterform — for use on accent-coloured backgrounds. */
-  | 'inverse'
-  /** Single-colour letterform on transparency, no coin (variant 4e "tinted"). */
-  | 'mono';
-
-type NookMarkProps = {
-  size?: number;
-  variant?: NookMarkVariant;
-  /** Only used by `mono`; defaults to the current ink colour. */
-  color?: string;
+export const BRAND = {
+  tile: '#00513D',
+  rim: '#9AE9CA',
+  stem: '#9AE9CA',
+  wing: '#197A5F',
+  coin: '#E5A93B',
+  coinShine: 'rgba(251, 225, 156, 0.75)',
+  /** Wordmark and loader colour on light and dark backgrounds. */
+  onLight: '#00513D',
+  onDark: '#88D6B8',
 };
 
-export function NookMark({
-  size = 64,
-  variant = 'color',
-  color,
-}: NookMarkProps) {
-  const { palette } = useTheme();
-  const accent = useAccent();
+/** Shapes in a 100×100 tile. */
+const TILE_RADIUS = 28;
+const STEM =
+  'M36 15C36 12.79 37.79 11 40 11H45C47.21 11 49 12.79 49 15V56C49 63.73 55.27 70 63 70H71C73.21 70 75 71.79 75 74V77C75 79.21 73.21 81 71 81H61C47.19 81 36 69.81 36 56V15Z';
+const WING =
+  'M19 31C19 28.79 20.79 27 23 27H60C69.94 27 78 35.06 78 45V46C78 48.21 76.21 50 74 50H69C66.79 50 65 48.21 65 46V45C65 41.69 62.31 39 59 39H23C20.79 39 19 37.21 19 35V31Z';
+/**
+ * Centre of the wing, as a share of the tile: the point it flexes around. An
+ * array, because React Native's string form drops decimals.
+ */
+const WING_ORIGIN = ['48.5%', '38.5%', 0];
+const COIN = { cx: 65, cy: 57, r: 10.5 };
+const SHINE = { cx: 62, cy: 54, r: 2.6 };
 
-  const strokes = (tint: string) => (
-    <G stroke={tint} strokeWidth={STROKE_WIDTH} strokeLinecap="round">
-      {STROKES.map((s, i) => (
-        <Line key={i} {...s} />
-      ))}
-    </G>
-  );
-
-  if (variant === 'mono') {
-    return (
-      <Svg width={size} height={size} viewBox="0 0 100 100">
-        {strokes(color ?? palette.ink)}
-      </Svg>
-    );
-  }
-
-  const tile = variant === 'color' ? accent.base : NOOK_PAPER;
-  const glyph = variant === 'color' ? NOOK_PAPER : accent.base;
-
+function Tile({ size, children }: { size: number; children?: React.ReactNode }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
-      <Rect width="100" height="100" rx={CORNER_RADIUS_RATIO * 100} fill={tile} />
-      {strokes(glyph)}
-      <Circle cx={COIN.cx} cy={COIN.cy} r={COIN.r} fill={NOOK_COIN} />
+      <Rect width="100" height="100" rx={TILE_RADIUS} fill={BRAND.tile} />
+      <Rect
+        x="1"
+        y="1"
+        width="98"
+        height="98"
+        rx={TILE_RADIUS - 1}
+        stroke={BRAND.rim}
+        strokeOpacity={0.18}
+        strokeWidth={1.5}
+        fill="none"
+      />
+      <Path d={STEM} fill={BRAND.stem} />
+      {children}
     </Svg>
   );
 }
 
-/* ---------------------------------------------------------------------- *
- * Animated mark — direction 4c, "the N writes itself, coin lands".
- *
- * Built from plain Views rather than the SVG above because animating SVG
- * attributes is unreliable on the New Architecture; a stem is just a rounded
- * rectangle, so a scaleY on a View is the same picture for none of the risk.
- * ---------------------------------------------------------------------- */
-
-const WRITE_MS = 1800;
-const EASE = Easing.bezier(0.5, 0, 0.3, 1);
-const POP = Easing.bezier(0.3, 1.4, 0.4, 1);
-
-/** Grow from a nub to full length, hold, then start over. */
-function useDraw(startPct: number, endPct: number) {
-  const grown = useSharedValue(0.04);
-  useEffect(() => {
-    grown.value = withRepeat(
-      withSequence(
-        withTiming(0.04, { duration: startPct * WRITE_MS }),
-        withTiming(1, { duration: (endPct - startPct) * WRITE_MS, easing: EASE }),
-        withTiming(1, { duration: (1 - endPct) * WRITE_MS }),
-      ),
-      -1,
-      false,
-    );
-  }, [grown, startPct, endPct]);
-  return grown;
+export function NookMark({ size = 64 }: { size?: number }) {
+  return (
+    <Tile size={size}>
+      <Path d={WING} fill={BRAND.wing} />
+      <Circle {...COIN} fill={BRAND.coin} />
+      <Circle {...SHINE} fill={BRAND.coinShine} />
+    </Tile>
+  );
 }
 
-export function NookMarkAnimated({ size = 88 }: { size?: number }) {
-  const accent = useAccent();
-  const u = (fraction: number) => size * fraction;
+/* ---------------------------------------------------------------------- *
+ * Animated mark — the coin drops into the cradle and the wing hugs it.
+ *
+ * The moving parts are Views laid over the SVG rather than animated SVG
+ * attributes, which are unreliable on the New Architecture.
+ * ---------------------------------------------------------------------- */
 
-  const left = useDraw(0.08, 0.42);
-  const diagonal = useDraw(0.22, 0.58);
-  const right = useDraw(0.08 + 0.28 / 1.8, 0.42 + 0.28 / 1.8);
-  const coin = useSharedValue(0);
+const LOOP_MS = 2400;
+
+export function NookMarkAnimated({ size = 88 }: { size?: number }) {
+  const reduceMotion = useReducedMotion();
+  const progress = useSharedValue(0);
 
   useEffect(() => {
-    coin.value = withRepeat(
-      withSequence(
-        withTiming(0, { duration: 0.58 * WRITE_MS }),
-        withTiming(1.18, { duration: 0.16 * WRITE_MS, easing: POP }),
-        withTiming(1, { duration: 0.12 * WRITE_MS, easing: POP }),
-        withTiming(1, { duration: 0.14 * WRITE_MS }),
-      ),
+    if (reduceMotion) return;
+    progress.value = withRepeat(
+      withTiming(1, { duration: LOOP_MS, easing: Easing.linear }),
       -1,
       false,
     );
-  }, [coin]);
+  }, [progress, reduceMotion]);
 
-  const stemStyle = { width: u(0.105), height: u(0.46), borderRadius: u(0.042) };
-  const leftStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleY: left.value }],
-  }));
-  const rightStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleY: right.value }],
-  }));
-  const diagonalStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: '-38deg' }, { scaleY: diagonal.value }],
-  }));
-  const coinStyle = useAnimatedStyle(() => ({
-    opacity: coin.value > 0 ? 1 : 0,
-    transform: [{ scale: coin.value }],
-  }));
+  const u = size / 100;
+
+  const wingStyle = useAnimatedStyle(() => {
+    const hug = interpolate(progress.value, [0, 0.35, 0.55, 0.72, 1], [0, 0, 1, 0, 0]);
+    return {
+      transform: [
+        { scaleX: 1 + 0.04 * hug },
+        { scaleY: 1 - 0.04 * hug },
+        { rotate: `${-2 * hug}deg` },
+      ],
+    };
+  });
+  const coinStyle = useAnimatedStyle(() => {
+    const p = progress.value;
+    const slide = interpolate(p, [0, 0.22, 0.55, 1], [18, 10, 0, 0]) * u;
+    return {
+      opacity: interpolate(p, [0, 0.22, 0.85, 1], [0, 1, 1, 0]),
+      transform: [
+        { translateX: slide },
+        { translateY: -slide },
+        { scale: interpolate(p, [0, 0.22, 0.85, 1], [0.75, 1, 1, 0.85]) },
+      ],
+    };
+  });
+
+  // The loop starts and ends with the coin hidden, so without motion show the
+  // finished mark instead.
+  if (reduceMotion) return <NookMark size={size} />;
 
   return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: u(CORNER_RADIUS_RATIO),
-        backgroundColor: accent.base,
-        overflow: 'hidden',
-      }}
-    >
+    <View style={{ width: size, height: size }}>
+      <Tile size={size} />
       <Animated.View
-        style={[
-          styles.stroke,
-          stemStyle,
-          { left: u(0.27), top: u(0.27), transformOrigin: 'center bottom' },
-          leftStyle,
-        ]}
-      />
-      <Animated.View
-        style={[
-          styles.stroke,
-          stemStyle,
-          { left: u(0.625), top: u(0.27), transformOrigin: 'center bottom' },
-          rightStyle,
-        ]}
-      />
-      <Animated.View
-        style={[
-          styles.stroke,
-          {
-            width: u(0.105),
-            height: u(0.49),
-            borderRadius: u(0.042),
-            left: u(0.322),
-            top: u(0.255),
-            transformOrigin: 'center top',
-          },
-          diagonalStyle,
-        ]}
-      />
+        style={[StyleSheet.absoluteFill, { transformOrigin: WING_ORIGIN }, wingStyle]}
+      >
+        <Svg width={size} height={size} viewBox="0 0 100 100">
+          <Path d={WING} fill={BRAND.wing} />
+        </Svg>
+      </Animated.View>
       <Animated.View
         style={[
           {
             position: 'absolute',
-            left: u(0.63),
-            top: u(0.68),
-            width: u(0.13),
-            height: u(0.13),
-            borderRadius: u(0.065),
-            backgroundColor: NOOK_COIN,
+            left: (COIN.cx - COIN.r) * u,
+            top: (COIN.cy - COIN.r) * u,
+            width: COIN.r * 2 * u,
+            height: COIN.r * 2 * u,
+            borderRadius: COIN.r * u,
+            backgroundColor: BRAND.coin,
           },
           coinStyle,
         ]}
-      />
+      >
+        <View
+          style={{
+            position: 'absolute',
+            left: (SHINE.cx - SHINE.r - (COIN.cx - COIN.r)) * u,
+            top: (SHINE.cy - SHINE.r - (COIN.cy - COIN.r)) * u,
+            width: SHINE.r * 2 * u,
+            height: SHINE.r * 2 * u,
+            borderRadius: SHINE.r * u,
+            backgroundColor: BRAND.coinShine,
+          }}
+        />
+      </Animated.View>
     </View>
   );
 }
 
 /**
- * "Nook" set in DM Serif Display. Rendered as live text rather than baked into
- * the SVG on purpose — the icon generator has no access to the font, so any
- * wordmark exported through that pipeline comes out as mangled glyphs.
+ * "tuckaway", lower case, set in DM Serif Display. Live text rather than part
+ * of the SVG, because the icon generator has no access to the font.
  */
-export function NookWordmark({
-  size = 40,
-  color,
-}: {
-  size?: number;
-  color?: string;
-}) {
-  const { palette } = useTheme();
+export function NookWordmark({ size = 40 }: { size?: number }) {
+  const { effectiveScheme } = useTheme();
   return (
     <Text
+      accessibilityLabel="Tuckaway"
       style={{
         fontFamily: 'DMSerifDisplay_400Regular',
         fontSize: size,
         lineHeight: size * 1.1,
         // The serif reads loose at display sizes; the design tightens it.
         letterSpacing: size * -0.022,
-        color: color ?? palette.ink,
+        color: effectiveScheme === 'dark' ? BRAND.onDark : BRAND.onLight,
       }}
     >
-      Tuckaway
+      tuckaway
     </Text>
   );
 }
-
-/** Mark above wordmark above tagline — the splash and onboarding lockup. */
-export function NookLockup({
-  size = 88,
-  tagline = 'Every rupee, tucked in',
-  animated = false,
-}: {
-  size?: number;
-  tagline?: string | null;
-  /** Draw the mark on with the 4c write-on loop instead of showing it flat. */
-  animated?: boolean;
-}) {
-  const { palette } = useTheme();
-  return (
-    <View style={styles.lockup}>
-      {animated ? <NookMarkAnimated size={size} /> : <NookMark size={size} />}
-      <View style={styles.lockupText}>
-        <NookWordmark size={size * 0.5} />
-        {tagline ? (
-          <Text
-            style={[
-              styles.tagline,
-              { color: palette.inkMuted, fontSize: Math.max(11, size * 0.13) },
-            ]}
-          >
-            {tagline}
-          </Text>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  stroke: { position: 'absolute', backgroundColor: NOOK_PAPER },
-  lockup: { alignItems: 'center', gap: 20 },
-  lockupText: { alignItems: 'center', gap: 6 },
-  tagline: {
-    fontFamily: 'Inter_500Medium',
-    letterSpacing: 1.4,
-    textTransform: 'uppercase',
-  },
-});

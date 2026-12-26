@@ -1,0 +1,10 @@
+<!-- The flat mark on its tile, as drawn in components/ui/NookMark.tsx. Padded
+     so the splash screen's circular mask on Android 12+ does not clip it. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 136 136" fill="none">
+  <rect x="6" y="6" width="76" height="76" rx="22" fill="#00513D"/>
+  <rect x="7" y="7" width="74" height="74" rx="21" stroke="#9AE9CA" stroke-opacity="0.18" stroke-width="1.5"/>
+  <path d="M35 20C35 17.7909 36.7909 16 39 16H43C45.2091 16 47 17.7909 47 20V50.5C47 56.299 51.701 61 57.5 61H63C65.2091 61 67 62.7909 67 65V67C67 69.2091 65.2091 71 63 71H55.5C44.1782 71 35 61.8218 35 50.5V20Z" fill="#9AE9CA"/>
+  <path d="M22 33C22 30.7909 23.7909 29 26 29H54C61.732 29 68 35.268 68 43V44C68 46.2091 66.2091 48 64 48H60C57.7909 48 56 46.2091 56 44V43C56 40.7909 54.2091 39 52 39H26C23.7909 39 22 37.2091 22 35V33Z" fill="#197A5F"/>
+  <circle cx="57" cy="50" r="8.5" fill="#E5A93B"/>
+  <circle cx="54.5" cy="47.5" r="2.2" fill="#FBE19C" fill-opacity="0.75"/>
+</svg>

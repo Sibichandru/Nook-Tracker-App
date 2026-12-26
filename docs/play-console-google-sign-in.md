@@ -84,7 +84,7 @@ The home page, privacy policy and account-deletion page are served free from Fir
 | Device or other IDs | Not collected | Firebase's Play data disclosure for Authentication lists IP address and user agent, not device IDs. IP address has no data type unless it is used for location |
 | Financial info, Messages, App activity (including installed apps), App info and performance, Location, Photos and videos, Contacts | Not collected | Data stays on the phone. Export, diagnostics and feedback email are handed by the user to another app; the app itself transmits nothing ("Collect" means transmitting data from your app off the device). Whether a `mailto:` email counts is not addressed (**unverified**) |
 
-These answers change if `lib/firebase.ts` turns out to start Analytics, App Check or Performance, or if the dev-client libraries in the release build send telemetry (see step 6 of "First release on Play"). Then add App info and performance, and Device or other IDs (**unverified** until you check).
+These answers assume `lib/firebase.ts` starts only the Firebase app and sign-in (checked on 2026-12-26: it does) and that the dev client is left out of the build (see step 6 of "First release on Play"). If Analytics, App Check or Performance is ever added, or the dev client ships, add App info and performance, and Device or other IDs.
 
 3. Account deletion URL: `https://quietshelf-a100c.firebaseapp.com/delete-account`. Assume this applies to closed tests too (**unverified**).
 4. App access: choose that all functionality is available without special access. Add a note that Google sign-in is optional, and that Capture needs Android notification access and Indian rupee payment notifications.
@@ -145,9 +145,9 @@ Testing → Closed testing. Use the track Play created, or create one.
 
 ### 6. Build and upload the bundle
 
-- Before the first build, keep `expo-dev-client` out of the production build (or confirm in Play Console that no SDK data collection is reported). ML Kit, which it brings in, sends device information and per-installation identifiers to Google "for diagnostics and usage analytics", and that would contradict the privacy policy and the Data safety answers from the first closed-test release.
+- The dev client is left out of every EAS build except the `development` profile: `scripts/eas-pre-install.js` runs before the install step and excludes `expo-dev-client`, `expo-dev-launcher` and `expo-dev-menu` from the native build. ML Kit, which the dev client brings in, sends device information and per-installation identifiers to Google "for diagnostics and usage analytics", which would contradict the privacy policy and the Data safety answers. Look for the line "Left out of this build" in the build log's pre-install step; after upload, confirm in App bundle explorer that no `com.google.mlkit` library is listed (**unverified** until the first build).
 - Build: `eas build -p android --profile production` (you run this; agents don't). It makes an AAB. EAS raises the version code by itself.
-- Decide the version name first: keep `1.7.0` (it matches the version testers already saw in Settings and feedback emails) or reset to `1.0.0` for the new listing. Play has no rule; it is your choice.
+- The version name is `1.0.0`, reset for the new listing (set in `app.json`). EAS keeps counting the version code on its own.
 - Closed testing → Create new release. Play App Signing is automatic for new apps (hybrid signing, Google-generated keys); there is nothing to accept.
 - Upload the AAB in Play Console. `eas submit` also works but needs a Google service-account key and sends the first release to the internal testing track unless you set the track. Paste the release notes from [store-listing.md](store-listing.md).
 - Save, review the warnings, and start the rollout to closed testing. If Play shows "Send changes for review" on the Publishing overview page, press it. A new app's first review can take several days (**unverified**).
@@ -184,11 +184,11 @@ Open the Play app signing page (type "Play app signing" in Play Console's search
 - **Decide whether sign-in ships.** Sign-in has no feature behind it yet (no sync, no backup), and Play asks apps to collect only what they need; turning it off removes the Data safety rows and the account-deletion duty.
 - **SMS capture.** Keep it off by default and described plainly, because Play could read SMS-app notification capture as a way around its SMS policy; remove the switch if review objects.
 - **Old Google Sign-In library.** If sign-in fails on the closed-test build, move to Credential Manager, because Google has announced the old sign-in API will be removed.
-- **Internal names.** Optionally change the `nook` link scheme to `tuckaway` and replace the "N" brand mark, because they still carry the old name (the EAS `slug` must stay).
+- **Internal names.** Optionally change the `nook` link scheme to `tuckaway`, because it still carries the old name (the EAS `slug` must stay).
 
 ## Before you publish
 
 - [ ] Redeploy the hosted pages (`npx firebase-tools deploy --only hosting`) after any edit to the privacy policy or deletion page. The in-app links point at the hosted pages.
-- [ ] Open `lib/firebase.ts` yourself and confirm it only calls `initializeApp` and `initializeAuth` or `getAuth`, with no Analytics, App Check, Performance, Firestore or Remote Config. The privacy policy and Data safety answers assume this.
+- [x] `lib/firebase.ts` only calls `initializeApp` and `initializeAuth` or `getAuth`, with no Analytics, App Check, Performance, Firestore or Remote Config (checked 2026-12-26). The privacy policy and Data safety answers assume this; check again if that file changes.
 - [ ] Confirm the free plan's 3,000 daily active user cap is acceptable (**unverified**).
 - [ ] Add every Play app signing fingerprint (all keys listed) to Firebase.

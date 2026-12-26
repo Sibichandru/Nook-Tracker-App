@@ -60,7 +60,7 @@ Light and dark themes, a choice of accent colours, your own categories, and a co
 
 2,417 characters (limit 4,000).
 
-What it deliberately does not say: no sync, backup, "insights" or "automatic" logging, and no bank or app brand names. "No analytics" holds only once you have checked `lib/firebase.ts` and the dev-client step (step 6 of the checklist's "First release on Play"); drop that line if either check fails.
+What it deliberately does not say: no sync, backup, "insights" or "automatic" logging, and no bank or app brand names. "No analytics" rests on two things, `lib/firebase.ts` starts only the Firebase app and sign-in (checked on 2026-12-26), and builds other than the development profile are set up to leave the dev client out (step 6 of the checklist's "First release on Play"; confirm it on the first build). Drop that line if either turns out not to be true.
 
 ## What's new (first release)
 
@@ -90,8 +90,8 @@ First release on Google Play. Add transactions, set monthly budgets, track recur
 
 | Item | Requirement | Notes |
 |---|---|---|
-| App icon | 512 × 512 px, 32-bit PNG with alpha, up to 1,024 KB | Use the launcher icon's artwork, as a full square. Play rounds the corners itself (**unverified**). The brand mark is still the "N" from the old name; decide before production |
-| Feature graphic | 1024 × 500 px, JPEG or 24-bit PNG, no alpha | Suggested: the brand teal `#0F9D8C` background, the icon, "Tuckaway" and one line such as "Your spending, on your phone." Keep text away from the edges |
+| App icon | 512 × 512 px, 32-bit PNG with alpha, up to 1,024 KB | Ready at `store/icon-512.png`: the launcher icon's artwork as a full square. Play rounds the corners itself (**unverified**). `npm run icons` rebuilds the launcher icons from `assets/brand/`; remake this file from `assets/images/icon.png` if the artwork changes |
+| Feature graphic | 1024 × 500 px, JPEG or 24-bit PNG, no alpha | Suggested: the brand green `#00513D` background, the icon, "Tuckaway" and one line such as "Your spending, on your phone." Keep text away from the edges |
 | Phone screenshots | 2 to 8, PNG or JPEG, 9:16 portrait, each side 320–3,840 px, long side at most 2.3 × the short side | Take them on the phone at its own resolution. At least four, 1,080 px or wider, may be needed for Play to feature the app |
 
 Screenshot rules:

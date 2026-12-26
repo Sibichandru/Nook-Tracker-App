@@ -11,8 +11,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { NookMark, NookWordmark } from '@/components/ui/NookMark';
 import { PRIVACY_POLICY_URL } from '@/constants/links';
-import { ACCENTS } from '@/constants/theme';
 import { authErrorMessage, signInWithGoogle } from '@/lib/auth';
 import { type Palette, useTheme } from '@/lib/theme';
 
@@ -51,10 +51,8 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.safe}>
       <View style={styles.content}>
         <View style={styles.brandRow}>
-          <View style={styles.brandIcon}>
-            <Text style={styles.brandGlyph}>₹</Text>
-          </View>
-          <Text style={styles.brandName}>Tuckaway</Text>
+          <NookMark size={36} />
+          <NookWordmark size={24} />
         </View>
 
         <Text style={styles.headline}>Where did{'\n'}the money go?</Text>
@@ -162,24 +160,6 @@ function makeStyles(palette: Palette, dark: boolean) {
       alignItems: 'center',
       gap: 10,
       marginBottom: 32,
-    },
-    brandIcon: {
-      width: 36,
-      height: 36,
-      borderRadius: 10,
-      backgroundColor: ACCENTS.plum.base,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    brandGlyph: {
-      color: '#FFFFFF',
-      fontFamily: 'Inter_700Bold',
-      fontSize: 18,
-    },
-    brandName: {
-      fontFamily: 'Inter_700Bold',
-      fontSize: 20,
-      color: palette.ink,
     },
     headline: {
       fontFamily: 'DMSerifDisplay_400Regular',

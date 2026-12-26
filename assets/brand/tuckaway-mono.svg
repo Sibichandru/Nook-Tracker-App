@@ -1,0 +1,7 @@
+<!-- One-colour mark for Android themed icons and the status bar. Android uses
+     only the alpha channel, so the wing is fainter to stay distinct. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-22 -28 248 248" fill="#FFFFFF">
+  <path d="M50 70C50 65.5817 53.5817 62 58 62H122C139.673 62 154 76.3269 154 94V96C154 100.418 150.418 104 146 104H138C133.582 104 130 100.418 130 96V94C130 87.3726 124.627 82 118 82H58C53.5817 82 50 78.4183 50 74V70Z" fill-opacity="0.55"/>
+  <path d="M80 42C80 37.5817 83.5817 34 88 34H96C100.418 34 104 37.5817 104 42V114C104 127.255 114.745 138 128 138H142C146.418 138 150 141.582 150 146V150C150 154.418 146.418 158 142 158H124C99.6995 158 80 138.301 80 114V42Z"/>
+  <circle cx="131" cy="117" r="17"/>
+</svg>

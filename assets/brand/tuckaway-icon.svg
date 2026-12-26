@@ -1,0 +1,27 @@
+<!-- App icon, full-bleed square: launchers and Play apply their own corner mask. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 12 176 176">
+  <defs>
+    <linearGradient id="bg" x1="20" y1="16" x2="188" y2="196" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#005B44"/><stop offset="1" stop-color="#003829"/>
+    </linearGradient>
+    <linearGradient id="stem" x1="84" y1="36" x2="148" y2="164" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#B8F7DF"/><stop offset="1" stop-color="#7AD4B3"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="48" y1="68" x2="156" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#228B6D"/><stop offset="1" stop-color="#146B53"/>
+    </linearGradient>
+    <radialGradient id="orb" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(126 112) rotate(135) scale(26)">
+      <stop offset="0" stop-color="#FCE094"/><stop offset="0.55" stop-color="#E5A93B"/><stop offset="1" stop-color="#C4881E"/>
+    </radialGradient>
+    <filter id="shadow" x="40" y="34" width="128" height="140" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#002117" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+  <rect x="16" y="12" width="176" height="176" fill="url(#bg)"/>
+  <ellipse cx="78" cy="48" rx="64" ry="30" fill="#9AE9CA" fill-opacity="0.07"/>
+  <g filter="url(#shadow)">
+    <path d="M80 42C80 37.5817 83.5817 34 88 34H96C100.418 34 104 37.5817 104 42V114C104 127.255 114.745 138 128 138H142C146.418 138 150 141.582 150 146V150C150 154.418 146.418 158 142 158H124C99.6995 158 80 138.301 80 114V42Z" fill="url(#stem)"/>
+    <path d="M50 70C50 65.5817 53.5817 62 58 62H122C139.673 62 154 76.3269 154 94V96C154 100.418 150.418 104 146 104H138C133.582 104 130 100.418 130 96V94C130 87.3726 124.627 82 118 82H58C53.5817 82 50 78.4183 50 74V70Z" fill="url(#wing)"/>
+    <circle cx="131" cy="117" r="17" fill="url(#orb)"/>
+  </g>
+</svg>
