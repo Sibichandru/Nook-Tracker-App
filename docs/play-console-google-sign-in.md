@@ -133,7 +133,7 @@ Notification access needs no permission declaration form: it is not on Play's li
 ### 4. Store listing
 
 - Grow users → Store presence → Store listings. Paste the text and upload the graphics from [store-listing.md](store-listing.md).
-- Store settings: category Finance; add tags; contact email `quiteshelf@gmail.com` (required, shown publicly); website `https://quietshelf-a100c.firebaseapp.com`. Leave the phone number empty unless you want it public.
+- Store settings: category Finance; add tags; contact email `quietshelf.org@gmail.com` (required, shown publicly); website `https://quietshelf-a100c.firebaseapp.com`. Leave the phone number empty unless you want it public.
 
 ### 5. Closed testing track and testers
 

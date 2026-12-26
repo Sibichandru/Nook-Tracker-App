@@ -110,4 +110,4 @@ If a future version changes how your data is handled, this policy will be update
 
 ## Contact
 
-Questions about this policy: email quiteshelf@gmail.com
+Questions about this policy: email quietshelf.org@gmail.com
