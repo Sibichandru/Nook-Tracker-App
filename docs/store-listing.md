@@ -91,7 +91,7 @@ First release on Google Play. Add transactions, set monthly budgets, track recur
 | Item | Requirement | Notes |
 |---|---|---|
 | App icon | 512 × 512 px, 32-bit PNG with alpha, up to 1,024 KB | Ready at `store/icon-512.png`: the launcher icon's artwork as a full square. Play rounds the corners itself (**unverified**). `npm run icons` rebuilds the launcher icons from `assets/brand/`; remake this file from `assets/images/icon.png` if the artwork changes |
-| Feature graphic | 1024 × 500 px, JPEG or 24-bit PNG, no alpha | Suggested: the brand green `#00513D` background, the icon, "Tuckaway" and one line such as "Your spending, on your phone." Keep text away from the edges |
+| Feature graphic | 1024 × 500 px, JPEG or 24-bit PNG, no alpha | Ready at `store/feature-graphic.png`: the icon, "tuckaway" and "Your spending, on your phone." on the brand green. To change it, edit `store/feature-graphic.html` and re-render it with headless Chrome at 1024 × 500 (add `--allow-file-access-from-files` so the fonts load), then remove the alpha channel |
 | Phone screenshots | 2 to 8, PNG or JPEG, 9:16 portrait, each side 320–3,840 px, long side at most 2.3 × the short side | Take them on the phone at its own resolution. At least four, 1,080 px or wider, may be needed for Play to feature the app |
 
 Screenshot rules:

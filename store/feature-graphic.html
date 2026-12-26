@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:Brand;src:url("../node_modules/@expo-google-fonts/dm-serif-display/400Regular/DMSerifDisplay_400Regular.ttf")}
+@font-face{font-family:Sans;font-weight:500;src:url("../node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf")}
+html,body{margin:0}
+body{width:1024px;height:500px;overflow:hidden;position:relative;
+ background:radial-gradient(620px 420px at 30% 46%,#0C6B53 0%,#00513D 55%,#00412F 100%)}
+.ring{position:absolute;border-radius:50%;border:2px solid rgba(154,233,202,.09)}
+.coin{position:absolute;border-radius:50%;background:#E5A93B;box-shadow:inset 0 0 0 5px rgba(251,225,156,.35)}
+.lock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:48px;padding-right:20px}
+.tile{width:204px;height:204px;border-radius:47px;display:block;
+ box-shadow:0 22px 44px rgba(0,0,0,.34),0 0 0 1.5px rgba(154,233,202,.28)}
+h1{margin:0;font:400 104px/1 Brand;color:#F6F5F1;letter-spacing:-1px}
+p{margin:18px 0 0 4px;font:500 27px/1.2 Sans;color:#9AE9CA;letter-spacing:.1px}
+</style>
+<div class="ring" style="width:520px;height:520px;right:-250px;top:-210px"></div>
+<div class="ring" style="width:360px;height:360px;right:-170px;top:-130px"></div>
+<div class="ring" style="width:300px;height:300px;left:-150px;bottom:-170px"></div>
+<div class="lock">
+ <img class="tile" src="../assets/brand/tuckaway-icon.svg">
+ <div><h1>tuckaway</h1><p>Your spending, on your phone.</p></div>
+</div>
